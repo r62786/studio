@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אולפן ביתי</title>
+<meta name="claude:search" content="A home recording studio in the browser, in Hebrew, laid out as five clear steps, with a one-click auto-mix button and a shared library of backing tracks that anyone visiting can preview and use. Load a backing track, write lyrics that light up karaoke-style, record vocal takes and re-record single lines, then clean the voice with noise removal, de-essing, basic pitch correction and mastering, and export a finished MP3 or WAV song. Dark console header with a clean warm workspace, like a simple multitrack DAW.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4eee6,#14100e);--panel:light-dark(#fffbf6,#1e1814);--line:light-dark(#e6dacb,#352a24);--ink:light-dark(#1d1512,#f4e9dc);--mute:light-dark(#6e5e52,#ad9c8d);--band:#120d0b;--bandink:#f6ebde;--b2:#221a16;--b3:#3a2d26;--rec:#e8402a;--pbc:#36a9bb;--acc:light-dark(#c2410c,#ff8a4c);--field:light-dark(#f6efe6,#28201b);--ok:light-dark(#2f7d4f,#7bd389)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;min-height:42px;font-weight:500}
+button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=range]{accent-color:var(--acc);width:100%;height:28px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 18px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:var(--bandink);padding:18px 0 0}
+.tr1{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;margin-inline-end:auto}
+.logo svg{width:44px;height:44px;flex:none}
+.logo h1{font-size:clamp(28px,3.6vw,42px)}
+.logo p{margin:2px 0 0;color:#a8978a;font-size:14px}
+.top input{background:var(--b2);border:1px solid var(--b3);border-radius:10px;padding:9px 12px;color:var(--bandink);font-size:16px;width:min(260px,100%)}
+.top button{background:var(--b2);border-color:var(--b3);color:var(--bandink)}
+.stepper{display:flex;gap:4px;margin-top:18px;overflow-x:auto;scrollbar-width:none}
+.stepper a{flex:1 0 auto;display:flex;align-items:center;gap:8px;padding:10px 14px;color:#b8a796;text-decoration:none;border-bottom:3px solid transparent;font-weight:500;white-space:nowrap}
+.stepper a b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--b2);font-size:14px;flex:none}
+.stepper a:hover{color:#fff;border-color:var(--b3)}
+.stepper a.done b{background:#2f7d4f;color:#fff;font-size:0}
+.stepper a.done b::after{content:"✓";font-size:15px}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="tr1">
+   <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8402a"/><rect x="15" y="7" width="10" height="17" rx="5" fill="#fff"/><path d="M11 19a9 9 0 0018 0M20 28v5M15 33h10" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+    <div><h1>אולפן ביתי</h1><p>פלייבק, מילים וקול, ובסוף שיר מוכן</p></div>
+   </div>
+   <input id="title" placeholder="שם השיר" aria-label="שם השיר">
+   <button id="setBtn" aria-label="הגדרות">⚙ הגדרות</button>
+   <button id="helpBtn">איך זה עובד?</button>
+   <button id="newProj">פרויקט חדש</button>
+  </div>
+  <nav class="stepper" aria-label="שלבי העבודה">
+   <a href="#s-tracks" id="st1"><b>1</b>פלייבק</a>
+   <a href="#s-lyrics" id="st2"><b>2</b>מילים</a>
+   <a href="#s-tracks" id="st3"><b>3</b>הקלטה</a>
+   <a href="#s-enh" id="st4"><b>4</b>שיפור הקול</a>
+   <a href="#s-export" id="st5"><b>5</b>שמירת השיר</a>
+  </nav>
+ </div>
+</header>
+
+<style>
+.transport{position:sticky;top:0;z-index:30;background:var(--band);color:var(--bandink);border-top:1px solid var(--b2);box-shadow:0 6px 20px #0003}
+.tin{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0}
+.tbtn{display:flex;gap:6px;direction:ltr}
+.tbtn button{width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:12px;background:var(--b2);border-color:var(--b3);color:var(--bandink)}
+.tbtn svg{width:20px;height:20px;fill:currentColor}
+.recb{display:flex;align-items:center;gap:10px;height:52px;padding:0 22px 0 18px;border-radius:99px;background:var(--rec)!important;border-color:var(--rec)!important;color:#fff!important;font-weight:700;font-size:17px}
+.recb i{width:16px;height:16px;border-radius:50%;background:#fff;display:block}
+.recb.on i{border-radius:3px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.time{font:700 26px/1 Rubik,monospace;direction:ltr;font-variant-numeric:tabular-nums}
+.time small{font-size:14px;color:#9c8b7c;font-weight:500}
+.mic{display:flex;align-items:center;gap:8px;font-size:13px;color:#a8978a}
+.meter{width:100px;height:8px;border-radius:4px;background:var(--b3);overflow:hidden;direction:ltr}
+.meter b{display:block;height:100%;width:0;background:linear-gradient(90deg,#3cb46e 60%,#e9c46a 80%,#e8402a)}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;background:var(--b2);border:1px solid var(--b3);border-radius:10px;padding:6px 12px;min-height:42px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--rec)}
+@media(max-width:700px){.transport{position:static}.time{font-size:22px}}
+.punchbar{background:#3a1a12;color:#ffd9cc;padding:10px 0;font-size:15px}
+.punchbar .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.punchbar span{flex:1}
+.punchbar button{background:transparent;border-color:#7a3a2a;color:#fff;min-height:36px}
+</style>
+<div class="transport">
+ <div class="wrap tin">
+  <div class="tbtn">
+   <button id="bHome" title="להתחלה (Home)" aria-label="להתחלה"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg></button>
+   <button id="bPlay" title="ניגון / עצירה (רווח)" aria-label="ניגון"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l13 8-13 8z"/></svg></button>
+   <button id="bStop" title="עצירה וחזרה" aria-label="עצירה"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+  </div>
+  <button class="recb" id="bRec" title="הקלטה (R)"><i></i><span>הקלטה</span></button>
+  <div class="time" id="time">00:00.0 <small>/ 00:00</small></div>
+  <div class="mic">מיקרופון<div class="meter"><b id="meter"></b></div></div>
+  <div class="opts">
+   <label class="chk"><input type="checkbox" id="optCount" checked>ספירה לאחור</label>
+   <label class="chk"><input type="checkbox" id="optMon">לשמוע את עצמי</label>
+  </div>
+ </div>
+ <div class="punchbar" id="punchBar" hidden><div class="wrap"><span id="punchTx"></span><button id="punchCancel">ביטול תיקון</button></div></div>
+</div>
+
+<style>
+main{padding-top:22px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;scroll-margin-top:90px}
+.sh{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.num{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;flex:none}
+.sh h2{font-size:24px}
+.sh p{margin:3px 0 0;color:var(--mute);font-size:15px}
+.sh .grow{flex:1 1 260px}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}
+@media(max-width:1000px){.desk{grid-template-columns:minmax(0,1fr)}}
+.tbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.zoom{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);width:150px}
+.board{display:grid;grid-template-columns:220px minmax(0,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;min-height:260px;background:var(--field)}
+@media(max-width:600px){.board{grid-template-columns:150px minmax(0,1fr)}}
+.heads{border-inline-end:1px solid var(--line);background:var(--panel)}
+.hsp{height:26px;border-bottom:1px solid var(--line)}
+.head{height:100px;border-bottom:1px solid var(--line);padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+.head.tg{background:light-dark(#fde7df,#3a1a12)}
+.hn{display:flex;align-items:center;gap:6px}
+.hn b,.hn input{flex:1;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hn input{border:1px solid transparent;background:transparent;border-radius:6px;padding:1px 4px;font-size:16px}
+.hn input:hover,.hn input:focus{border-color:var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.hb{display:flex;gap:4px;align-items:center}
+.hb button{min-height:30px;height:30px;padding:0 9px;font-size:13px;border-radius:8px}
+.hb button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.x{min-height:28px!important;height:28px;width:28px;padding:0!important;border-radius:8px!important;font-size:13px}
+.vol{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.vol input{height:20px}
+.lanes{overflow-x:auto;position:relative}
+.inner{position:relative}
+.inner canvas{display:block}
+#ruler{height:26px;border-bottom:1px solid var(--line);cursor:pointer}
+.lane{height:100px;border-bottom:1px solid var(--line);cursor:pointer;touch-action:pan-x}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--rec);pointer-events:none;left:0}
+.ph::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--rec)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:var(--field);z-index:2}
+.board.drag{outline:3px dashed var(--acc);outline-offset:-8px}
+.empty h3{font-size:24px;margin-bottom:8px}
+.empty p{color:var(--mute);margin:0 0 16px}
+.empty .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hint{font-size:14px;color:var(--mute);margin:12px 2px 0}
+.count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:800 min(40vw,260px)/1 Rubik,sans-serif;color:var(--rec);z-index:50;text-shadow:0 6px 40px #0008}
+</style>
+<main class="wrap">
+ <div class="desk">
+  <section class="sec" id="s-tracks">
+   <div class="sh">
+    <span class="num">1</span>
+    <div class="grow"><h2>פלייבק והקלטות</h2><p>טוענים פלייבק ולוחצים על "הקלטה". כל הקלטה נשמרת בשורה משלה.</p></div>
+    <div class="tbar">
+     <button id="addPb">פלייבק מהמחשב</button>
+     <button id="toLib" class="pri">📚 ספריית פלייבקים</button>
+     <button id="addSep" data-t="✨ פלייבק משיר" title="מוציא את הקול משיר מוכן ומשאיר רק את המנגינה">✨ פלייבק משיר</button>
+     <button id="addVoc">העלאת הקלטה</button>
+     <label class="zoom">זום<input type="range" id="zoom" min="12" max="160" value="40"></label>
+    </div>
+    <input type="file" id="fPb" accept="audio/*" hidden>
+    <input type="file" id="fSep" accept="audio/*" hidden>
+    <input type="file" id="fVoc" accept="audio/*" multiple hidden>
+   </div>
+   <div class="board" id="board">
+    <div class="heads" id="heads"></div>
+    <div class="lanes" id="lanes" dir="ltr"><div class="inner" id="inner"><canvas id="ruler"></canvas><div id="rows"></div><div class="ph" id="ph"></div></div></div>
+    <div class="empty" id="empty">
+     <div>
+      <h3>מתחילים מפלייבק</h3>
+      <p>גוררים לכאן קובץ MP3 או WAV, או מנסים עם פלייבק לדוגמה.<br>אפשר גם ללחוץ על "הקלטה" ולשיר בלי פלייבק.</p>
+      <div class="row"><button class="pri" id="emPb">בחירת קובץ פלייבק</button><button id="emLib">📚 ספריית פלייבקים</button><button id="demo">פלייבק לדוגמה</button><button id="emSep" data-t="✨ פלייבק משיר מוכן">✨ פלייבק משיר מוכן</button></div>
+     </div>
+    </div>
+   </div>
+   <p class="hint">לחיצה על ציר הזמן מזיזה את נקודת הניגון. גוררים הקלטה ימינה או שמאלה כדי ליישר אותה. משפט שלא יצא טוב? לוחצים "תיקון קטע" בשורה של ההקלטה ושרים רק אותו מחדש.</p>
+  </section>
+
+<style>
+.lyr{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 110px);position:sticky;top:96px}
+@media(max-width:1000px){.lyr{position:static;max-height:none}}
+.tabs{display:flex;background:var(--field);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;min-height:36px;padding:4px 12px;font-size:14px}
+.tabs button.on{background:var(--panel);box-shadow:0 1px 3px #0002}
+#lyrTxt{width:100%;min-height:330px;flex:1;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:12px;font-size:17px;line-height:1.8}
+.prompt{flex:1;min-height:330px;overflow-y:auto;border-radius:12px;background:var(--band);color:#7d6e62;padding:110px 16px;text-align:center;scroll-behavior:smooth}
+.prompt p{margin:0;padding:6px 4px;line-height:1.35;font-weight:700;transition:color .2s,transform .2s;cursor:pointer;border-radius:8px}
+.prompt p.emp{height:.8em;padding:0}
+.prompt p.past{color:#4c4038}
+.prompt p.cur{color:#fff;transform:scale(1.06)}
+.prompt p.nxt{color:#c8b8a8}
+.prompt p.tg{outline:2px dashed var(--rec)}
+.prompt p small{display:block;font:500 12px Rubik;color:#7d6e62;direction:ltr}
+.lyrbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lyrbar button{min-height:38px;padding:4px 12px;font-size:14px}
+#syncInfo{font-size:13px;color:var(--ok);width:100%}
+.syncbox{display:flex;gap:8px}
+.syncbox .pri{flex:1;min-height:56px;font-size:18px}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+  <aside class="sec lyr" id="s-lyrics">
+   <div class="sh" style="margin:0">
+    <span class="num">2</span>
+    <div class="grow"><h2>מילים</h2></div>
+    <div class="tabs"><button data-tab="edit" class="on">כתיבה</button><button data-tab="show">תצוגת שירה</button></div>
+   </div>
+   <textarea id="lyrTxt" aria-label="מילות השיר" placeholder="כותבים כאן את מילות השיר, שורה בכל שורה…"></textarea>
+   <div class="prompt" id="prompt" hidden></div>
+   <div class="syncbox" id="syncBox" hidden><button class="pri" id="syncNext">השורה הבאה (רווח)</button><button id="syncCancel">ביטול</button></div>
+   <div class="lyrbar">
+    <button id="syncBtn">סנכרון לפלייבק</button>
+    <button id="syncClr">ניקוי סנכרון</button>
+    <button id="fsDn" aria-label="הקטנת גופן">א−</button>
+    <button id="fsUp" aria-label="הגדלת גופן">א+</button>
+    <span id="syncInfo"></span>
+   </div>
+   <p class="note" id="lyrNote">מילים לדוגמה: מוחקים וכותבים את שלכם. ב"סנכרון" מנגנים את השיר ולוחצים רווח בתחילת כל שורה, וכך השורות מאירות בזמן ההקלטה.</p>
+  </aside>
+ </div>
+
+<style>
+.libov{position:fixed;inset:0;background:#000a;z-index:55;display:grid;place-items:center;padding:16px}
+.lib{width:min(960px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px #0008}
+.libx{width:44px;height:44px;padding:0;border-radius:50%;font-size:18px;flex:none}
+.ico{width:34px;height:34px;border-radius:50%;background:var(--pbc);color:#fff;display:grid;place-items:center;flex:none}
+.ico svg{width:18px;height:18px;fill:currentColor}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.lbar input[type=search]{flex:1 1 220px;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 12px;font-size:16px}
+.moods{display:flex;gap:6px;flex-wrap:wrap}
+.moods button{border-radius:99px;min-height:38px;padding:4px 14px;font-size:14px}
+.moods button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.card{background:var(--field);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;border:2px solid transparent}
+.card.on{border-color:var(--pbc)}
+.card b{font-size:17px;overflow-wrap:anywhere}
+.meta{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.meta span{background:var(--panel);border-radius:99px;padding:1px 10px}
+.cb{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.cb button{min-height:38px;padding:4px 12px;font-size:14px}
+.cb .use{background:var(--pbc);border-color:var(--pbc);color:#fff;font-weight:700}
+.upbox{border:2px dashed var(--line);border-radius:14px;padding:14px;margin-top:14px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:10px;align-items:end}
+@media(max-width:800px){.upbox{grid-template-columns:minmax(0,1fr)}}
+.upbox label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.upbox input,.upbox select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;font-size:16px;color:var(--ink)}
+.libmsg{color:var(--mute);margin:6px 0 0}
+.adm{margin-top:16px;font-size:14px;color:var(--mute)}
+.linkb{background:none;border:0;color:var(--acc);text-decoration:underline;min-height:32px;padding:2px 4px}
+#admForm{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+#admForm input{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 10px;font-size:16px;flex:1 1 180px}
+#admMsg{color:var(--rec)}
+</style>
+ <div class="libov" id="libOv" hidden>
+ <section class="sec lib" id="s-lib" role="dialog" aria-modal="true" aria-label="ספריית פלייבקים">
+  <div class="sh"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13a3 3 0 11-2-2.8V6.3L11 7.6V18a3 3 0 11-2-2.8z"/></svg></span>
+   <div class="grow"><h2>ספריית פלייבקים</h2><p>כאן נמצאים כל הפלייבקים שהועלו. לוחצים "▶ האזנה" כדי לשמוע, ו"שימוש" כדי לטעון את הפלייבק לאולפן.</p></div><button class="libx" id="libClose" aria-label="סגירה">✕</button></div>
+  <div id="libBody">
+   <div class="lbar"><input type="search" id="libQ" placeholder="חיפוש לפי שם…" aria-label="חיפוש פלייבק"><div class="moods" id="libMoods"></div></div>
+   <div class="cards" id="libCards"></div>
+   <p class="libmsg" id="libMsg">טוען את הספרייה…</p>
+   <div class="adm" id="libAdmin" hidden>
+    <button class="linkb" id="admBtn">כניסת מנהלת</button>
+    <span id="admIn" hidden>✓ מחוברת כמנהלת <button class="linkb" id="admOut">יציאה</button></span>
+    <form id="admForm" hidden><input type="email" id="admMail" placeholder="אימייל" autocomplete="username" required aria-label="אימייל"><input type="password" id="admPass" placeholder="סיסמה" autocomplete="current-password" required aria-label="סיסמה"><button class="pri">כניסה</button><span id="admMsg"></span></form>
+   </div>
+   <div class="upbox" id="libUp" hidden>
+    <label>קובץ פלייבק (MP3 או WAV)<input type="file" id="libFile" accept="audio/*"></label>
+    <label>שם<input id="libName" placeholder="למשל: פלייבק שמח לחתונה"></label>
+    <label>אופי<select id="libMood"></select></label>
+    <button class="pri" id="libSend">העלאה לספרייה</button>
+    <p class="note" style="grid-column:1/-1" id="libUpMsg">הקובץ נשמר כ‑MP3 וזמין מיד לכולם. מעלים רק פלייבקים שמותר לשתף.</p>
+   </div>
+  </div>
+  <p class="libmsg" id="libLocal" hidden>הספרייה נמצאת באינטרנט, ולכן היא נפתחת רק בעמוד האולפן שבאתר Claude. שם בוחרים פלייבק, לוחצים "הורדה", ואז טוענים אותו כאן בכפתור "פלייבק מהמחשב".<br><a href="https://claude.ai/artifact/8KLUwrQPGMoPNRinrtXK6P" target="_blank" rel="noopener">פתיחת עמוד האולפן באתר</a></p>
+ </section>
+ </div>
+
+<style>
+.enh{margin-top:18px}
+.hero{display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:var(--band);color:var(--bandink);border-radius:16px;padding:20px 22px;margin-bottom:20px}
+.ht{flex:1 1 320px}
+.hero h3{font-size:24px;margin-bottom:6px}
+.hero p{margin:0;color:#cdbcad;font-size:15px}
+.big{min-height:64px;padding:0 30px;font-size:20px;font-weight:800;border-radius:16px;background:var(--rec);border-color:var(--rec);color:#fff;flex:none}
+.big:hover:not(:disabled){filter:brightness(1.1);border-color:var(--rec)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips span{background:#2b3f2a;color:#cfeac9;border-radius:99px;padding:3px 12px;font-size:13px}
+.own{font-size:17px;font-weight:700;color:var(--mute);margin:0 0 12px}
+.eg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.eg{grid-template-columns:minmax(0,1fr)}}
+.eg h3{font-size:17px;margin:0 0 10px;font-weight:700}
+.tool{display:flex;gap:14px;align-items:center;padding:14px;border-radius:14px;background:var(--field);margin-bottom:8px}
+.tool div{flex:1}
+.tool b{display:block;font-size:16px}
+.tool small{display:block;color:var(--mute);font-size:14px;line-height:1.35;margin-top:2px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:.2s}
+.sw i::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:.2s}
+.sw input:checked+i{background:var(--ok)}
+.sw input:checked+i::after{right:25px}
+.sw input:focus-visible+i{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;flex:none}
+.seg button{border:0;background:transparent;min-height:34px;padding:2px 12px;font-size:14px;border-radius:8px}
+.seg button.on{background:var(--ok);color:#fff}
+.status{font-size:14px;color:var(--acc);min-height:22px;margin:4px 2px 0;font-weight:500}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.presets button{display:flex;flex-direction:column;align-items:flex-start;text-align:start;padding:10px 12px;border-radius:12px;background:var(--field);border-color:transparent;min-height:64px}
+.presets button b{font-size:16px}
+.presets button small{color:var(--mute);font-size:12px;line-height:1.3}
+.presets button.on{border-color:var(--acc);background:light-dark(#fde7df,#3a1f14)}
+.knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:12px}
+.knob{background:var(--field);border-radius:12px;padding:8px 12px}
+.knob div{display:flex;justify-content:space-between;font-size:14px;gap:6px}
+.knob div span{color:var(--mute);direction:ltr;font-variant-numeric:tabular-nums}
+.knob small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:500;color:var(--acc);padding:6px 0;min-height:32px}
+</style>
+ <section class="sec enh" id="s-enh">
+  <div class="sh"><span class="num">4</span><div class="grow"><h2>שיפור הקול ומיקס</h2><p>כאן ההקלטה הופכת לשיר מלוטש. השינויים נשמעים מיד בניגון.</p></div></div>
+  <div class="hero">
+   <div class="ht"><h3>מיקס אוטומטי</h3><p>לחיצה אחת, ואין צורך להבין במוזיקה. האתר מקשיב לפלייבק ולשירה, מאזן ביניהם, מנקה ומתקן את הקול, מתאים את ההדהוד לקצב השיר ומלטש הכל. אחר כך אפשר לשנות כל דבר.</p><div class="chips" id="autoSum"></div></div>
+   <button class="big" id="bAuto">✨ מיקס אוטומטי</button>
+  </div>
+  <h3 class="own">רוצים לכוונן בעצמכם?</h3>
+  <div class="eg">
+   <div>
+    <h3>ניקוי וליטוש</h3>
+    <div class="tool"><div><b>ניקוי רעשי רקע</b><small>משתיק רעש של מזגן, מחשב או רחוב בהפסקות בין המשפטים</small></div><label class="sw"><input type="checkbox" id="eNoise" aria-label="ניקוי רעשי רקע"><i></i></label></div>
+    <div class="tool"><div><b>ריכוך ש' וס'</b><small>מחליש את הצליל החד והשורק של אותיות כמו ש, ס, צ</small></div><label class="sw"><input type="checkbox" id="eDeess" aria-label="ריכוך ש וס"><i></i></label></div>
+    <div class="tool"><div><b>תיקון זיופים</b><small>מקרב כל צליל לתו המדויק הקרוב. "עדין" נשמע טבעי יותר</small></div><div class="seg" id="eTune"><button data-v="0">כבוי</button><button data-v="0.5">עדין</button><button data-v="0.9">חזק</button></div></div>
+    <div class="tool"><div><b>מאסטרינג</b><small>ליטוש אחרון לשיר כולו, כדי שיישמע מלא וחזק כמו ברדיו</small></div><label class="sw"><input type="checkbox" id="eMaster" aria-label="מאסטרינג"><i></i></label></div>
+    <p class="status" id="status"></p>
+   </div>
+   <div>
+    <h3>סגנון הקול</h3>
+    <div class="presets" id="presets"></div>
+    <div class="knobs" id="knobsMain"></div>
+    <details><summary>כיוונון מתקדם</summary><div class="knobs" id="knobsAdv"></div></details>
+   </div>
+  </div>
+ </section>
+
+<style>
+.exp{margin:18px 0 44px}
+.xg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px}
+@media(max-width:860px){.xg{grid-template-columns:minmax(0,1fr)}}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+.form select,.form input[type=number]{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 10px;font-size:16px;color:var(--ink)}
+.form .full{grid-column:1/-1}
+.go{width:100%;min-height:58px;font-size:18px;margin-top:14px}
+.prog{height:8px;border-radius:4px;background:var(--field);overflow:hidden;margin-top:10px}
+.prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.cover{border-radius:16px;background:var(--band);color:var(--bandink);padding:20px;display:flex;flex-direction:column;gap:12px;min-height:270px}
+.cover h3{font-size:clamp(26px,3vw,38px)}
+.cover .sub{color:#a8978a;font-size:14px}
+.cover canvas{width:100%;height:90px;display:block}
+.cover audio{width:100%}
+.dl{display:flex;gap:8px;flex-wrap:wrap}
+.dl button{background:var(--b2);border-color:var(--b3);color:var(--bandink)}
+.dl .pri{background:var(--rec);border-color:var(--rec);color:#fff}
+.ph0{color:#8d7c6f;margin:auto;text-align:center}
+</style>
+ <section class="sec exp" id="s-export">
+  <div class="sh"><span class="num">5</span><div class="grow"><h2>שמירת השיר</h2><p>מערבבים הכל לקובץ אחד, מאזינים ושומרים.</p></div></div>
+  <div class="xg">
+   <div>
+    <div class="form">
+     <label class="full">מה לשמור
+      <select id="exMode"><option value="full">שיר מלא: פלייבק ושירה</option><option value="voc">שירה בלבד, עם השיפורים</option><option value="pb">פלייבק בלבד</option></select>
+     </label>
+     <label>כניסה הדרגתית (שניות)<input type="number" id="exIn" min="0" max="10" step="0.5" value="0"></label>
+     <label>יציאה הדרגתית (שניות)<input type="number" id="exOut" min="0" max="15" step="0.5" value="3"></label>
+     <label class="full" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="exAuto" checked style="width:20px;height:20px;accent-color:var(--acc)">מיקס אוטומטי לפני היצירה (מומלץ)</label>
+    </div>
+    <button class="pri go" id="bRender">✨ יצירת השיר</button>
+    <div class="prog"><b id="prog"></b></div>
+    <p class="note" style="margin-top:8px">ההקלטות נשמרות רק כל עוד הדף פתוח. בסוף כדאי לשמור את השיר כקובץ.</p>
+   </div>
+   <div class="cover" id="cover"><p class="ph0">כאן יופיע השיר המוכן, להאזנה ולשמירה.</p></div>
+  </div>
+ </section>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:60;padding:16px}
+.dlg>div{background:var(--panel);border-radius:18px;max-width:560px;width:100%;padding:22px;max-height:90vh;overflow:auto}
+.dlg h3{font-size:24px;margin-bottom:10px}
+.dlg ol{padding-inline-start:20px;margin:8px 0 16px}
+.dlg li{margin-bottom:8px}
+.dlg label{display:flex;flex-direction:column;gap:4px;margin:12px 0;font-size:15px}
+.dlg input[type=number]{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 10px;font-size:16px;width:140px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--band);color:var(--bandink);padding:12px 16px;border-radius:14px;display:flex;gap:12px;align-items:center;z-index:70;box-shadow:0 8px 30px #0006;max-width:92vw}
+.toast button{background:var(--rec);border-color:var(--rec);color:#fff;min-height:36px;padding:2px 14px;font-weight:700}
+</style>
+<div class="dlg" id="dlg" hidden><div role="dialog" aria-modal="true" id="dlgBody"></div></div>
+<div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastBtn" hidden></button></div>
+<div class="count" id="count" hidden></div>
+
+<script>
+{
+/* DSP for vocal cleanup: all functions take Float32Array mono + sampleRate, return new Float32Array */
+const DSP={
+ denoise(x,sr,amt){const hop=256,n=x.length,F=Math.ceil(n/hop),r=new Float32Array(F);
+  for(let f=0;f<F;f++){let s=0;const a=f*hop,b=Math.min(n,a+hop*2);for(let i=a;i<b;i++)s+=x[i]*x[i];r[f]=Math.sqrt(s/Math.max(1,b-a))}
+  const so=Array.from(r).filter(v=>v>1e-6).sort((a,b)=>a-b);if(so.length<10)return x.slice();
+  const floor=so[Math.floor(so.length*.1)],thr=floor*(2+5*amt),minG=1-.92*amt;
+  const g=new Float32Array(F);let cur=1;const att=.6,rel=.12;
+  for(let f=0;f<F;f++){const tg=r[f]>=thr?1:Math.max(minG,(r[f]/thr)**2);cur+=(tg-cur)*(tg>cur?att:rel);g[f]=cur}
+  const o=new Float32Array(n);for(let i=0;i<n;i++){const p=i/hop,f=Math.min(F-1,Math.floor(p)),f2=Math.min(F-1,f+1),k=p-f;o[i]=x[i]*(g[f]*(1-k)+g[f2]*k)}return o},
+ deess(x,sr,amt){const f0=5500,Q=.707,w=2*Math.PI*f0/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
+  const b0=(1+c)/2/a0,b1=-(1+c)/a0,b2=(1+c)/2/a0,a1=-2*c/a0,a2=(1-al)/a0;
+  const n=x.length,o=new Float32Array(n);let x1=0,x2=0,y1=0,y2=0,eh=0,ex=0,g=1;const k=Math.exp(-1/(sr*.004)),th=.3;
+  for(let i=0;i<n;i++){const v=x[i],h=b0*v+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=v;y2=y1;y1=h;
+   eh=k*eh+(1-k)*Math.abs(h);ex=k*ex+(1-k)*Math.abs(v);const ratio=eh/(ex+1e-7);
+   const tg=ratio>th?Math.max(1-.85*amt,th/ratio):1;g+=(tg-g)*(tg<g?.02:.002);o[i]=v-h*(1-g)}return o},
+ /* basic pitch correction: YIN pitch on downsampled signal + TD-PSOLA */
+ async tune(x,sr,str,prog){const ds=Math.max(1,Math.round(sr/11025)),dsr=sr/ds,m=Math.floor(x.length/ds),y=new Float32Array(m);
+  for(let i=0;i<m;i++){let s=0;for(let j=0;j<ds;j++)s+=x[i*ds+j];y[i]=s/ds}
+  const hop=512,F=Math.ceil(x.length/hop),W=Math.round(dsr*.025),tmin=Math.floor(dsr/1000),tmax=Math.ceil(dsr/75),f0=new Float32Array(F),d=new Float32Array(tmax+2);
+  let gate=0;{let s=0,c=0;for(let i=0;i<m;i+=4){s+=y[i]*y[i];c++}gate=Math.sqrt(s/Math.max(1,c))*.25}
+  for(let f=0;f<F;f++){const st=Math.floor(f*hop/ds);if(st+W+tmax>=m)break;let e=0;for(let j=0;j<W;j++)e+=y[st+j]*y[st+j];if(Math.sqrt(e/W)<gate)continue;
+   d[0]=1;let run=0,best=-1;for(let t=1;t<=tmax;t++){let s=0;for(let j=0;j<W;j++){const q=y[st+j]-y[st+j+t];s+=q*q}run+=s;d[t]=run>0?s*t/run:1}
+   for(let t=tmin;t<tmax;t++)if(d[t]<.15){while(t+1<tmax&&d[t+1]<d[t])t++;best=t;break}
+   if(best>0){const a=d[best-1],b=d[best],c=d[best+1],den=a-2*b+c,sh=den?(.5*(a-c)/den):0;f0[f]=dsr/(best+Math.max(-1,Math.min(1,sh)))}
+   if(prog&&f%300===0){prog(f/F*.6);await new Promise(r=>setTimeout(r))}}
+  const sm=new Float32Array(F);for(let f=0;f<F;f++){const w=[];for(let k=-2;k<=2;k++){const v=f0[f+k];if(v>0)w.push(v)}sm[f]=f0[f]>0&&w.length>=3?w.sort((a,b)=>a-b)[w.length>>1]:0}
+  const ratio=new Float32Array(F),per=new Float32Array(F);let rr=1;
+  for(let f=0;f<F;f++){let tg=1;if(sm[f]>0){const mi=69+12*Math.log2(sm[f]/440),c=mi+(Math.round(mi)-mi)*str;tg=2**((c-mi)/12);per[f]=sr/sm[f]}else per[f]=sr*.01;rr+=(tg-rr)*.35;ratio[f]=rr}
+  const n=x.length,o=new Float32Array(n),ws=new Float32Array(n),fi=i=>Math.min(F-1,Math.max(0,Math.floor(i/hop)));
+  const marks=[];for(let a=0;a<n;){marks.push(a);a+=Math.max(16,Math.round(per[fi(a)]))}
+  let mk=0,cnt=0;for(let s=0;s<n;){while(mk+1<marks.length&&Math.abs(marks[mk+1]-s)<=Math.abs(marks[mk]-s))mk++;const am=marks[mk],P=Math.max(16,Math.round(per[fi(am)]));
+   for(let k=-P;k<P;k++){const si=s+k,ai=am+k;if(si<0||si>=n||ai<0||ai>=n)continue;const w=.5-.5*Math.cos(Math.PI*(k+P)/P);o[si]+=x[ai]*w;ws[si]+=w}
+   s+=Math.max(8,Math.round(P/ratio[fi(am)]));if(prog&&++cnt%4000===0){prog(.6+.4*s/n);await new Promise(r=>setTimeout(r))}}
+  for(let i=0;i<n;i++)o[i]=ws[i]>.05?o[i]/ws[i]:o[i]/.05*ws[i];return o}
+};
+/* tempo of a backing track: onset envelope + autocorrelation, returns BPM or 0 */
+DSP.bpm=function(x,sr){const hop=Math.round(sr/100),F=Math.floor(x.length/hop),e=new Float32Array(F);let prev=0;
+ for(let f=0;f<F;f++){let s=0;for(let i=f*hop;i<(f+1)*hop;i++)s+=x[i]*x[i];s=Math.log(1e-9+s);e[f]=Math.max(0,s-prev);prev=s}
+ const m=e.reduce((a,b)=>a+b,0)/F;for(let f=0;f<F;f++)e[f]-=m;
+ let best=0,bl=0;const sc=[];for(let l=Math.floor(6000/160);l<=Math.ceil(6000/70);l++){let s=0;for(let f=0;f+l<F;f++)s+=e[f]*e[f+l];s/=F-l;const b=6000/l,w=Math.exp(-((Math.log2(b/105))**2)/.5);sc[l]=s;if(s*w>best){best=s*w;bl=l}}
+ if(!bl||best<=0)return 0;const a=sc[bl-1]||0,b=sc[bl],c=sc[bl+1]||0,d=a-2*b+c,sh=d?.5*(a-c)/d:0;return Math.round(6000/(bl+Math.max(-1,Math.min(1,sh))))};
+/* loudness of the parts that actually sound (ignores silence) */
+DSP.activeRms=function(chs,len){const hop=2048,r=[];for(let a=0;a<len;a+=hop){let s=0,n=0;for(const d of chs)for(let i=a;i<Math.min(len,a+hop);i++){s+=d[i]*d[i];n++}r.push(s/Math.max(1,n))}
+ const mx=Math.max(...r,0);if(!mx)return 0;const act=r.filter(v=>v>mx*.04);return Math.sqrt(act.reduce((a,b)=>a+b,0)/act.length)};
+if(typeof module!=='undefined')module.exports=DSP;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(t,d=1)=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+(d?s.toFixed(1).padStart(4,'0'):String(Math.floor(s)).padStart(2,'0'))};
+const inArtifact=!!(window.claude&&typeof window.claude.use==='function');
+let dl=null;if(inArtifact){window.claude.use('downloads').then(x=>{dl=x}).catch(()=>{})}
+const H=100;
+
+const SAMPLE=`שיר של בוקר
+
+קם עם השמש אל יום חדש
+האור נכנס בחלון ולוחש
+יש עוד סיבה לשיר ולהודות
+על כל רגע קטן שעובר
+
+ננה נה נה, נשיר את זה יחד
+קול אחד עולה גבוה
+ננה נה נה, הלב כבר לא פוחד
+כל צעד מביא אותנו הביתה`;
+
+const FX0={pb:.9,vocal:1,rev:.18,size:1.2,echo:0,time:320,fb:.25,warm:2,air:4,comp:.5,dbl:0};
+const S={pb:null,takes:[],cursor:0,playing:false,rec:false,pps:40,srcs:[],startPos:0,startCtx:0,playFrom:0,
+ fx:{...FX0},preset:'אולפן',enh:{noise:true,deess:true,tune:0,master:true},lyr:{text:SAMPLE,times:[]},sync:-1,fs:26,countIn:true,mon:false,lat:0,latSet:false,title:'',out:null,tab:'edit',nid:1,punch:null,autoDirty:false,autoDone:false};
+const COLORS=['#ff8a4c','#e9c46a','#7bd389','#f06292','#64b5f6','#ffb74d'];
+
+/* ---------- storage ---------- */
+const KEY='home-studio-v1';
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){Object.assign(S.fx,d.fx||{});Object.assign(S.enh,d.enh||{});if(d.lyr)S.lyr=d.lyr;['fs','countIn','mon','lat','latSet','title','preset'].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]})}}catch(e){}
+let svT;function save(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({fx:S.fx,enh:S.enh,lyr:S.lyr,fs:S.fs,countIn:S.countIn,mon:S.mon,lat:S.lat,latSet:S.latSet,title:S.title,preset:S.preset}))}catch(e){}},300)}
+
+/* ---------- ui helpers ---------- */
+let tT;function toast(msg,btn,fn,ms=4500){$('#toastTx').textContent=msg;const b=$('#toastBtn');b.hidden=!btn;if(btn){b.textContent=btn;b.onclick=()=>{$('#toast').hidden=true;fn()}}$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,ms)}
+function dialog(html,onOk){$('#dlgBody').innerHTML=html+'<div style="text-align:end;margin-top:8px"><button class="pri" id="dlgOk">סגירה</button></div>';$('#dlg').hidden=false;$('#dlgOk').focus();$('#dlgOk').onclick=()=>{$('#dlg').hidden=true;onOk&&onOk()}}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dlg').hidden=true});
+const setStatus=t=>$('#status').textContent=t;
+
+/* ---------- audio engine ---------- */
+let ctx=null,L=null;
+function makeIR(c,sec){const sr=c.sampleRate,n=Math.max(1,Math.floor(sr*sec)),b=c.createBuffer(2,n,sr),pre=Math.floor(sr*.012);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=pre;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.4)}return b}
+function buildGraph(c){
+ const N={c,irSize:0};const G=v=>{const g=c.createGain();g.gain.value=v;return g};const BQ=(t,f)=>{const b=c.createBiquadFilter();b.type=t;b.frequency.value=f;return b};
+ N.vIn=G(1);N.pIn=G(1);N.vBus=G(1);N.master=G(1);N.mk=G(1);
+ N.hp=BQ('highpass',85);N.warm=BQ('lowshelf',220);N.air=BQ('highshelf',7000);
+ N.comp=c.createDynamicsCompressor();N.comp.attack.value=.004;N.comp.release.value=.18;N.comp.knee.value=6;
+ N.vIn.connect(N.hp);N.hp.connect(N.warm);N.warm.connect(N.air);N.air.connect(N.comp);N.comp.connect(N.mk);N.mk.connect(N.vBus);
+ N.dblG=G(0);const lfo=c.createOscillator();lfo.frequency.value=.7;const lg=G(.0025);lfo.connect(lg);
+ for(const [d,p] of [[.019,-.6],[.027,.6]]){const dl=c.createDelay(.1);dl.delayTime.value=d;lg.connect(dl.delayTime);const pn=c.createStereoPanner();pn.pan.value=p;N.mk.connect(dl);dl.connect(pn);pn.connect(N.dblG)}
+ N.dblG.connect(N.vBus);lfo.start(0);
+ N.vBus.connect(N.master);
+ N.rs=G(0);N.conv=c.createConvolver();N.vBus.connect(N.rs);N.rs.connect(N.conv);N.conv.connect(N.master);
+ N.es=G(0);N.dly=c.createDelay(2);N.dlp=BQ('lowpass',3200);N.fb=G(0);
+ N.vBus.connect(N.es);N.es.connect(N.dly);N.dly.connect(N.dlp);N.dlp.connect(N.fb);N.fb.connect(N.dly);N.dlp.connect(N.master);
+ N.pEq=c.createBiquadFilter();N.pEq.type='peaking';N.pEq.frequency.value=2800;N.pEq.Q.value=.9;N.pIn.connect(N.pEq);N.pEq.connect(N.master);
+ N.mLow=BQ('lowshelf',90);N.mHigh=BQ('highshelf',11000);N.mComp=c.createDynamicsCompressor();N.mComp.attack.value=.02;N.mComp.release.value=.25;N.mComp.knee.value=8;N.mGain=G(1);
+ N.lim=c.createDynamicsCompressor();N.lim.threshold.value=-1.5;N.lim.ratio.value=20;N.lim.attack.value=.002;N.lim.release.value=.1;N.lim.knee.value=0;
+ N.master.connect(N.mLow);N.mLow.connect(N.mHigh);N.mHigh.connect(N.mComp);N.mComp.connect(N.mGain);N.mGain.connect(N.lim);N.lim.connect(c.destination);return N}
+function setFx(N,fx,live){const now=N.c.currentTime;const s=(p,v)=>{if(live)p.setTargetAtTime(v,now,.03);else p.value=v};const m=S.enh.master;
+ s(N.pIn.gain,fx.pb);s(N.vBus.gain,fx.vocal);s(N.warm.gain,fx.warm);s(N.air.gain,fx.air);
+ s(N.comp.threshold,-8-32*fx.comp);s(N.comp.ratio,1+7*fx.comp);s(N.mk.gain,1+1.3*fx.comp);
+ s(N.dblG.gain,fx.dbl*.75);s(N.pEq.gain,-3.5*(fx.pocket||0));s(N.rs.gain,fx.rev*1.4);s(N.es.gain,fx.echo);s(N.dly.delayTime,fx.time/1000);s(N.fb.gain,fx.fb);
+ s(N.mLow.gain,m?1.5:0);s(N.mHigh.gain,m?2:0);s(N.mComp.threshold,m?-20:0);s(N.mComp.ratio,m?2.5:1);s(N.mGain.gain,m?1.7:1);
+ if(Math.abs(N.irSize-fx.size)>.05){N.conv.buffer=makeIR(N.c,fx.size);N.irSize=fx.size}}
+function ac(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});L=buildGraph(ctx);setFx(L,S.fx,0);
+ if(!S.latSet)S.lat=Math.round(((ctx.outputLatency||0)+(ctx.baseLatency||0))*1000)+20}
+ if(ctx.state==='suspended')ctx.resume();return ctx}
+const audible=t=>!t.mute&&(!S.takes.some(x=>x.solo)||t.solo);
+const enhKey=()=>[S.enh.noise,S.enh.deess,S.enh.tune].join('|');
+const tb=t=>t.proc&&t.pk===enhKey()?t.proc:t.buf;
+function tn(t){if(!t.g||t.g.context!==ctx){t.g=ctx.createGain();t.p=ctx.createStereoPanner();t.g.connect(t.p);t.p.connect(L.vIn)}t.g.gain.value=audible(t)?t.vol:0;t.p.pan.value=t.pan||0}
+const refreshTakes=()=>{if(ctx)S.takes.forEach(tn)};
+function stopSrc(){S.srcs.forEach(s=>{try{s.stop()}catch(e){}try{s.disconnect()}catch(e){}});S.srcs=[]}
+function pos(){return S.playing&&ctx?S.startPos+Math.max(0,ctx.currentTime-S.startCtx):S.cursor}
+const songEnd=()=>Math.max(S.pb?S.pb.buf.duration:0,...S.takes.map(t=>t.offset+t.buf.duration),0);
+function songLen(){let l=Math.max(songEnd()+4,20);if(S.rec)l=Math.max(l,pos()+10);return l}
+function play(from=S.cursor,when,cut){const c=ac();stopSrc();from=Math.max(0,from);when=when||c.currentTime+.04;S.playFrom=from;S.startPos=from;S.startCtx=when;S.playing=true;
+ if(S.pb&&from<S.pb.buf.duration){const s=c.createBufferSource();s.buffer=S.pb.buf;s.connect(L.pIn);s.start(when,from);S.srcs.push(s)}
+ for(const t of S.takes){const b=tb(t),end=t.offset+b.duration;if(from>=end)continue;if(cut&&cut.id===t.id&&cut.at<=Math.max(from,t.offset))continue;tn(t);
+  const s=c.createBufferSource();s.buffer=b;s.connect(t.g);s.start(when+Math.max(0,t.offset-from),Math.max(0,from-t.offset));if(cut&&cut.id===t.id)s.stop(when+(cut.at-from));S.srcs.push(s)}
+ updPlayIco()}
+function pause(){if(!S.playing)return;S.cursor=pos();stopSrc();S.playing=false;if(S.rec){finishRec();S.cursor=recPos;drawHead(true)}updPlayIco()}
+function seek(t){t=Math.max(0,Math.min(t,songLen()));if(S.rec)return;if(S.playing)play(t);else S.cursor=t;drawHead(true)}
+function updPlayIco(){$('#playIco').innerHTML=S.playing?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4l13 8-13 8z"/>';$('#bRec').classList.toggle('on',S.rec);$('#bRec span').textContent=S.rec?'עצירת הקלטה':S.punch?'הקלטת תיקון':'הקלטה'}
+
+/* ---------- microphone & recording ---------- */
+let mic=null,micSrc=null,sp=null,monG=null,level=0,chunks=[],recStart=0,recPos=0,recPk=[],recPunch=null;
+async function openMic(){if(mic)return true;const c=ac();
+ try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('none');
+  mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){micHelp();return false}
+ micSrc=c.createMediaStreamSource(mic);sp=c.createScriptProcessor(4096,1,1);const z=c.createGain();z.gain.value=0;
+ monG=c.createGain();monG.gain.value=S.mon?1:0;micSrc.connect(monG);monG.connect(L.vIn);
+ micSrc.connect(sp);sp.connect(z);z.connect(c.destination);
+ sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);let m=0;for(let i=0;i<d.length;i+=4){const v=Math.abs(d[i]);if(v>m)m=v}level=Math.max(m,level*.85);
+  if(S.rec){const t=(e.playbackTime||c.currentTime)-d.length/c.sampleRate;chunks.push({t,d:new Float32Array(d)});recPk.push({t,m});drawRecChunk(t,m,d.length/c.sampleRate)}};
+ return true}
+function micHelp(){if(inArtifact)dialog(`<h3>המיקרופון לא זמין בחלון הזה</h3><p>החלון שבו האתר מוצג כאן חוסם גישה למיקרופון. יש שתי דרכים להקליט:</p><ol><li><b>לפתוח את קובץ האולפן במחשב.</b> קובץ ה‑HTML שנשלח בצ'אט נפתח בדפדפן Chrome או Edge, ושם ההקלטה עובדת במלואה.</li><li><b>להקליט בטלפון</b> ולהעלות את ההקלטה בכפתור "העלאת הקלטה".</li></ol>`);
+ else dialog(`<h3>אין גישה למיקרופון</h3><p>לוחצים על סמל המנעול בשורת הכתובת, מאשרים "מיקרופון" ומנסים שוב. אם אין מיקרופון מחובר, אפשר להעלות הקלטה מוכנה.</p>`)}
+function beep(t,hi){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=hi?1320:880;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.15)}
+async function startRec(){if(S.rec){pause();return}if(S.sync>=0)endSync();
+ const ok=await openMic();if(!ok)return;const c=ac();stopSrc();S.playing=false;
+ recPunch=S.punch?S.takes.find(t=>t.id===S.punch)||null:null;
+ const pre=recPunch?Math.min(2,S.cursor):0,beats=recPunch?0:(S.countIn?3:0),beat=.65,t0=c.currentTime+.12;
+ for(let i=0;i<beats;i++){beep(t0+i*beat,i===0);const n=beats-i;setTimeout(()=>{if(!S.rec)return;const el=$('#count');el.hidden=false;el.textContent=n},(t0+i*beat-c.currentTime)*1000)}
+ const start=t0+beats*beat;setTimeout(()=>$('#count').hidden=true,(start-c.currentTime)*1000+50);
+ chunks=[];recPk=[];recStart=start+pre;recPos=S.cursor;S.rec=true;
+ play(S.cursor-pre,start,recPunch?{id:recPunch.id,at:S.cursor}:null);
+ if(S.tab!=='show'&&S.lyr.times.some(x=>x!=null))setTab('show');renderBoard()}
+function finishRec(){S.rec=false;const c=ctx,sr=c.sampleRate;$('#count').hidden=true;
+ if(!chunks.length){toast('לא נקלט קול מהמיקרופון. בדקו שהמיקרופון מחובר ומאושר');renderBoard();return}
+ const tot=chunks.reduce((a,x)=>a+x.d.length,0),all=new Float32Array(tot);let o=0;chunks.forEach(x=>{all.set(x.d,o);o+=x.d.length});
+ const t0=chunks[0].t,skip=Math.max(0,Math.round((recStart-t0)*sr)),data=all.slice(skip);chunks=[];
+ if(data.length<sr*.4){toast('ההקלטה קצרה מדי ולא נשמרה');renderBoard();return}
+ const off=recPos+Math.max(0,t0-recStart)-S.lat/1000;
+ if(recPunch&&S.takes.includes(recPunch)){mergePunch(recPunch,data,sr,off);return}
+ const b=c.createBuffer(1,data.length,sr);b.getChannelData(0).set(data);
+ addTake(b,'הקלטה '+S.nid,off);toast('ההקלטה נשמרה! הסמן חזר לנקודת ההתחלה','▶ האזנה עכשיו',()=>play(recPos),8000)}
+function mono(b){const n=b.length,o=new Float32Array(n),c=b.numberOfChannels;for(let ch=0;ch<c;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)o[i]+=d[i]/c}return o}
+function mkBuf(x,sr){const b=(ctx||new OfflineAudioContext(1,1,sr)).createBuffer(1,x.length,sr);b.getChannelData(0).set(x);return b}
+function mergePunch(t,data,sr,off){const old=t.buf,oldOff=t.offset,om=mono(old),os=old.sampleRate;
+ if(os!==sr){addTake(mkBuf(data,sr),'תיקון '+S.nid,off);setPunch(null);return}
+ const s0=Math.min(oldOff,off),e0=Math.max(oldOff+old.duration,off+data.length/sr),N=Math.ceil((e0-s0)*sr),out=new Float32Array(N);
+ out.set(om,Math.round((oldOff-s0)*sr));const ps=Math.round((off-s0)*sr),xf=Math.round(sr*.03),dn=data.length;
+ for(let i=0;i<dn;i++){const j=ps+i;if(j<0||j>=N)continue;const w=i<xf?i/xf:i>dn-xf?(dn-i)/xf:1;out[j]=out[j]*(1-w)+data[i]*w}
+ t.buf=mkBuf(out,sr);t.offset=s0;t.pk=null;S.autoDirty=true;t.proc=null;setPunch(null);renderBoard();processAll();
+ toast('הקטע תוקן בתוך "'+t.name+'"','ביטול',()=>{t.buf=old;t.offset=oldOff;t.pk=null;t.proc=null;renderBoard();processAll()},8000)}
+function addTake(buf,name,offset){S.takes.push({id:S.nid,name,buf,offset,vol:1,mute:false,solo:false,color:COLORS[(S.nid-1)%COLORS.length]});S.nid++;S.autoDirty=true;renderBoard();steps();processAll()}
+function setPunch(id){S.punch=id;const t=S.takes.find(x=>x.id===id);$('#punchBar').hidden=!t;if(t)$('#punchTx').textContent=`מצב תיקון קטע ב"${t.name}": מזיזים את הסמן לתחילת המשפט שרוצים לתקן ולוחצים "הקלטת תיקון". שומעים 2 שניות לפני, שרים את המשפט ועוצרים. רק הקטע הזה יוחלף.`;updPlayIco();renderBoard()}
+$('#punchCancel').onclick=()=>setPunch(null);
+
+/* ---------- vocal enhancement ---------- */
+let procBusy=false,procAgain=false;
+async function processAll(){if(procBusy){procAgain=true;return}procBusy=true;
+ try{do{procAgain=false;const key=enhKey(),none=!S.enh.noise&&!S.enh.deess&&!S.enh.tune;
+  for(const t of [...S.takes]){if(t.pk===key)continue;if(none){t.proc=null;t.pk=key;continue}
+   const src=t.buf,sr=src.sampleRate;let x=mono(src);setStatus(`משפר את "${t.name}"…`);await new Promise(r=>setTimeout(r,20));
+   if(S.enh.noise)x=DSP.denoise(x,sr,.65);
+   if(S.enh.deess)x=DSP.deess(x,sr,.8);
+   if(S.enh.tune)x=await DSP.tune(x,sr,S.enh.tune,p=>setStatus(`מתקן זיופים ב"${t.name}"… ${Math.round(p*100)}%`));
+   if(t.buf!==src||enhKey()!==key){procAgain=true;continue}
+   t.proc=mkBuf(x,sr);t.pk=key;const cv=document.querySelector(`#rows canvas[data-id="${t.id}"]`);cv&&drawLane(cv)}
+ }while(procAgain)}catch(e){toast('השיפור לא הצליח בהקלטה אחת')}
+ procBusy=false;setStatus(S.takes.length&&(S.enh.noise||S.enh.deess||S.enh.tune)?'✓ השיפורים פעילים בכל ההקלטות':'');steps();if(S.playing&&!S.rec)play(pos())}
+function syncEnh(){$('#eNoise').checked=S.enh.noise;$('#eDeess').checked=S.enh.deess;$('#eMaster').checked=S.enh.master;document.querySelectorAll('#eTune button').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.enh.tune))}
+$('#eNoise').onchange=e=>{S.enh.noise=e.target.checked;save();processAll()};
+$('#eDeess').onchange=e=>{S.enh.deess=e.target.checked;save();processAll()};
+$('#eMaster').onchange=e=>{S.enh.master=e.target.checked;if(L)setFx(L,S.fx,1);save();steps()};
+$('#eTune').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.enh.tune=+b.dataset.v;syncEnh();save();processAll()};
+syncEnh();
+
+/* ---------- loading audio ---------- */
+async function decode(file){const ab=await file.arrayBuffer();return await new Promise((res,rej)=>{const p=ac().decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)})}
+async function loadPb(file){try{toast('טוען את הפלייבק…');const buf=await decode(file);pause();S.pb={name:file.name.replace(/\.[^.]+$/,''),buf};S.cursor=0;if(!S.title){S.title=S.pb.name;$('#title').value=S.title;save()}renderBoard();steps();toast('הפלייבק נטען. לוחצים ▶ לשמיעה או "הקלטה" כדי לשיר')}catch(e){toast('לא הצלחנו לקרוא את הקובץ. נסו MP3 או WAV')}}
+async function loadVoc(file){try{const buf=await decode(file);addTake(buf,file.name.replace(/\.[^.]+$/,''),S.cursor)}catch(e){toast('לא הצלחנו לקרוא את '+file.name)}}
+$('#addPb').onclick=$('#emPb').onclick=()=>$('#fPb').click();
+$('#addVoc').onclick=()=>$('#fVoc').click();
+$('#fPb').onchange=e=>{const f=e.target.files[0];if(f)loadPb(f);e.target.value=''};
+$('#fVoc').onchange=e=>{[...e.target.files].forEach(loadVoc);e.target.value=''};
+const board=$('#board');
+board.addEventListener('dragover',e=>{e.preventDefault();board.classList.add('drag')});
+board.addEventListener('dragleave',()=>board.classList.remove('drag'));
+board.addEventListener('drop',e=>{e.preventDefault();board.classList.remove('drag');const fs=[...e.dataTransfer.files].filter(f=>/audio|\.(mp3|wav|m4a|ogg|webm|flac)$/i.test(f.type+f.name));if(!fs.length)return;let i=0;if(!S.pb){loadPb(fs[0]);i=1}fs.slice(i).forEach(loadVoc)});
+
+async function makeDemo(){$('#demo').textContent='בונה פלייבק…';
+ const sr=44100,bpm=92,beat=60/bpm,bars=8,dur=bars*4*beat+1.6,o=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
+ const mst=o.createGain();mst.gain.value=.75;mst.connect(o.destination);
+ const lp=o.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;lp.connect(mst);
+ const nz=o.createBuffer(1,sr*.5,sr),nd=nz.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const f=m=>440*2**((m-69)/12);
+ const env=(g,t,a,p,r)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(p,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+r)};
+ const noise=(t,hp,p,r)=>{const s=o.createBufferSource();s.buffer=nz;const h=o.createBiquadFilter();h.type='highpass';h.frequency.value=hp;const g=o.createGain();env(g,t,.002,p,r);s.connect(h);h.connect(g);g.connect(mst);s.start(t);s.stop(t+r+.05)};
+ const chords=[[60,64,67,48],[59,62,67,43],[57,60,64,45],[57,60,65,41]];
+ for(let b=0;b<bars;b++){const ch=chords[b%4],t=b*4*beat,len=4*beat;
+  for(const m of ch.slice(0,3))for(const d of[-7,7]){const os=o.createOscillator();os.type='sawtooth';os.frequency.value=f(m);os.detune.value=d;const g=o.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.03,t+.3);g.gain.setValueAtTime(.03,t+len-.15);g.gain.linearRampToValueAtTime(0,t+len+.1);os.connect(g);g.connect(lp);os.start(t);os.stop(t+len+.15)}
+  for(let e=0;e<8;e++){const tt=t+e*beat/2,os=o.createOscillator(),g=o.createGain();os.type='triangle';os.frequency.value=f(ch[[0,1,2,1][e%4]]+12);env(g,tt,.005,.07,.35);os.connect(g);g.connect(mst);os.start(tt);os.stop(tt+.4)}
+  if(b===0)continue;
+  for(let q=0;q<4;q++){const tt=t+q*beat,os=o.createOscillator(),g=o.createGain();os.type='triangle';os.frequency.value=f(ch[3]);env(g,tt,.01,.32,beat*.9);os.connect(g);g.connect(mst);os.start(tt);os.stop(tt+beat);
+   if(q%2===0){const k=o.createOscillator(),kg=o.createGain();k.frequency.setValueAtTime(140,tt);k.frequency.exponentialRampToValueAtTime(42,tt+.12);env(kg,tt,.002,.9,.3);k.connect(kg);kg.connect(mst);k.start(tt);k.stop(tt+.32)}else noise(tt,1500,.28,.18)}
+  for(let e=0;e<8;e++)noise(t+e*beat/2,8000,e%2?.05:.08,.05)}
+ const buf=await o.startRendering();pause();S.pb={name:'פלייבק לדוגמה',buf};S.cursor=0;$('#demo').textContent='פלייבק לדוגמה';renderBoard();steps();toast('פלייבק לדוגמה מוכן. לוחצים ▶ לשמיעה')}
+$('#demo').onclick=()=>{ac();makeDemo()};
+
+/* ---------- playback from a finished song (local separation engine) ---------- */
+const API=location.port==='5577'&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?'':'http://127.0.0.1:5577';
+let sepBusy=false;
+function sepHelp(){dialog(`<h3>צריך להפעיל את מנוע ההפרדה</h3><p>הפרדת הקול נעשית בתוכנה שרצה על המחשב שלך, ולכן היא צריכה לפעול ברקע.</p><ol><li>פותחים את התיקייה של "יוצר הפלייבקים".</li><li>לוחצים לחיצה כפולה על <b>studio.bat</b>. נפתח חלון שחור, ומשאירים אותו פתוח.</li><li>האולפן נפתח לבד בדפדפן, ושם לוחצים שוב על "פלייבק משיר".</li></ol>`)}
+function applyLyrics(ls){const text=ls.map(l=>l.text).join('\n'),times=ls.map(l=>l.start);
+ const put=()=>{S.lyr.text=text;S.lyr.times=times;$('#lyrTxt').value=text;$('#lyrNote').hidden=true;syncInfo();steps();save();setTab('show');toast('המילים נכתבו וסונכרנו. כדאי לעבור עליהן ולתקן מילים שלא נשמעו נכון',null,null,8000)};
+ const cur=S.lyr.text.trim();if(!cur||S.lyr.text===SAMPLE)put();else toast('המילים של השיר מוכנות','להחליף את המילים שכתובות',put,15000)}
+const sepBtns=()=>[$('#addSep'),$('#emSep')];
+const sepSet=t=>sepBtns().forEach(b=>{b.textContent=t||b.dataset.t;b.disabled=!!t});
+let sepLyr=true;try{sepLyr=localStorage.getItem('hs-sep-lyr')!=='0'}catch(e){}
+async function sepPing(){try{const r=await fetch(API+'/api/ping',{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}}
+async function sepStart(){if(sepBusy)return;ac();const p=await sepPing();if(!p){sepHelp();return}
+ dialog(`<h3>פלייבק משיר מוכן</h3><p>בוחרים שיר, והאולפן מוציא ממנו את הקול ומשאיר רק את המנגינה. שם הקובץ ייכנס כשם השיר.</p>
+ <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="sepLyrChk" style="width:20px;height:20px" ${sepLyr&&p.lyrics?'checked':''} ${p.lyrics?'':'disabled'}><span><b>לכתוב גם את מילות השיר</b><br><small style="color:var(--mute)">${p.lyrics?'המילים ייכנסו לחלונית "מילים" כשהן כבר מסונכרנות. מוסיף כמה דקות.':'כדי להפעיל: מריצים שוב את install.bat'}</small></span></label>
+ <button class="pri" id="sepGo" style="width:100%;margin-top:6px">בחירת שיר</button>`);
+ $('#sepGo').onclick=()=>{const c=$('#sepLyrChk');sepLyr=!!(c&&c.checked);try{localStorage.setItem('hs-sep-lyr',sepLyr?'1':'0')}catch(e){}$('#dlg').hidden=true;$('#fSep').click()}}
+$('#addSep').onclick=$('#emSep').onclick=sepStart;
+$('#fSep').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)separateSong(f)};
+async function separateSong(file){sepBusy=true;
+ try{sepSet('מעלה את השיר…');
+  const r=await fetch(API+'/api/separate?quality=fast&lyrics='+(sepLyr?1:0)+'&name='+encodeURIComponent(file.name),{method:'POST',body:file});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'השרת לא קיבל את הקובץ');
+  const {id}=await r.json();toast('מפריד את הקול מהשיר. זה יכול לקחת כמה דקות',null,null,7000);let st,gotPb=false;
+  const song=file.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim();
+  const getPb=async saved=>{for(let k=0;k<12;k++){sepSet(`טוען את הפלייבק…${k?' (ניסיון '+(k+1)+')':''}`);try{const rr=await fetch(API+'/api/job/'+id+'/result',{cache:'no-store'});if(rr.ok){const blob=await rr.blob();if(blob.size>1000)return blob}}catch(x){}await new Promise(z=>setTimeout(z,3000))}
+   throw new Error(saved?'הפלייבק נשמר במחשב כאן:\n'+saved+'\n\nאפשר לטעון אותו לאולפן עם הכפתור "פלייבק".':'הפלייבק מוכן במנוע, אבל לא הצלחנו להעביר אותו לאולפן.')};
+  do{await new Promise(z=>setTimeout(z,1000));
+   st=null;for(let k=0;k<20&&!st;k++){try{const jr=await fetch(API+'/api/job/'+id,{cache:'no-store'});if(jr.status===404)throw new Error('המנוע הופעל מחדש באמצע העבודה, אז צריך לבחור את השיר שוב. חשוב לא לסגור את החלון השחור עד שהפלייבק מוכן.');st=await jr.json()}catch(x){if(/המנוע/.test(x.message))throw x;await new Promise(z=>setTimeout(z,1500))}}
+   if(!st)throw new Error('אין חיבור למנוע. בודקים שהחלון השחור פתוח ושכתובת הדף היא 127.0.0.1:5577');
+   if(st.has_playback&&!gotPb){gotPb=true;sepSet('טוען את הפלייבק…');const blob=await getPb(st.saved);
+    await loadPb(new File([blob],song+' - פלייבק.mp3',{type:'audio/mpeg'}));S.title=song;$('#title').value=song;save();
+    if(st.state!=='done')toast('הפלייבק מוכן ואפשר כבר להאזין! המילים ייכתבו ברקע ויופיעו כשיהיו מוכנות',null,null,8000)}
+   if(st.state==='running'||st.state==='waiting')sepSet(st.phase==='lyrics'?`כותב את המילים… ${st.progress}%`:st.progress>=100?'שומר את הפלייבק…':st.progress>0?`מפריד את הקול… ${st.progress}%`:'מכין את המנוע…')
+  }while(st.state==='running'||st.state==='waiting');
+  if(st.state!=='done')throw new Error(st.error||'');
+  if(st.lyrics&&st.lyrics.lines&&st.lyrics.lines.length)applyLyrics(st.lyrics.lines);
+  else if(sepLyr&&st.lyrics_error)toast('הפלייבק מוכן, אבל לא הצלחנו לכתוב את המילים',null,null,6000)}
+ catch(e){dialog(`<h3>לא הצלחנו ליצור פלייבק</h3><p>בדקו שהחלון השחור של studio.bat עדיין פתוח, ושהאולפן פתוח בכתובת <b dir="ltr">127.0.0.1:5577</b>, ונסו שוב.</p>${e&&e.message?`<p style="font-size:13px;color:var(--mute);unicode-bidi:plaintext;text-align:start;white-space:pre-wrap">${esc(String(e.message).slice(-600))}</p>`:''}`)}
+ sepBusy=false;sepSet('')}
+
+/* ---------- board / timeline ---------- */
+const peakMap=new WeakMap();
+function peaks(buf,pps){let m=peakMap.get(buf);if(!m){m={};peakMap.set(buf,m)}if(m[pps])return m[pps];
+ const n=Math.ceil(buf.duration*pps),spp=buf.sampleRate/pps,chs=[];for(let c=0;c<buf.numberOfChannels;c++)chs.push(buf.getChannelData(c));
+ const out=new Float32Array(n);let mx=0;for(let i=0;i<n;i++){let v=0;const a=Math.floor(i*spp),b=Math.min(chs[0].length,Math.floor((i+1)*spp)),st=Math.max(1,Math.floor((b-a)/48));for(const d of chs)for(let j=a;j<b;j+=st){const x=Math.abs(d[j]);if(x>v)v=x}out[i]=v;if(v>mx)mx=v}
+ out.max=mx||1;return m[pps]=out}
+const dpr=()=>Math.min(2,window.devicePixelRatio||1);
+let W=0;
+function effPps(){return Math.min(S.pps,Math.floor(30000/dpr()/songLen()))}
+function sizeCv(cv,w,h){const r=dpr();cv.width=Math.ceil(w*r);cv.height=h*r;cv.style.width=w+'px';cv.style.height=h+'px';const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);return g}
+function grid(g,h,pps){g.fillStyle='rgba(128,128,128,.12)';const step=pps<25?5:1;for(let s=0;s*pps<W;s+=step)g.fillRect(Math.round(s*pps),0,1,h)}
+function drawWave(g,buf,x0,h,col,pps){const p=peaks(buf,pps),k=1/Math.max(.25,p.max);g.fillStyle=col;for(let i=0;i<p.length;i++){const a=Math.max(1,Math.sqrt(p[i]*k)*h*.42);g.fillRect(x0+i,h/2-a,1,a*2)}}
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+function drawLane(cv){const pps=effPps(),id=cv.dataset.id,g=sizeCv(cv,W,H),ih=H-14;g.clearRect(0,0,W,H);grid(g,H,pps);
+ if(id==='pb'&&S.pb){const w=S.pb.buf.duration*pps;g.fillStyle='rgba(54,169,187,.16)';rr(g,0,7,w,ih,8);g.fill();g.save();g.translate(0,7);drawWave(g,S.pb.buf,0,ih,'#36a9bb',pps);g.restore();return}
+ const t=S.takes.find(x=>x.id==id);if(!t)return;const b=tb(t),x=t.offset*pps,w=b.duration*pps,on=audible(t),col=on?t.color:'#8a7d72';
+ g.globalAlpha=on?1:.5;g.fillStyle=col+'2e';rr(g,x,7,w,ih,8);g.fill();g.strokeStyle=S.punch===t.id?'#e8402a':col;g.lineWidth=S.punch===t.id?2.5:1.5;if(S.punch===t.id)g.setLineDash([6,4]);rr(g,x+1,8,w-2,ih-2,8);g.stroke();g.setLineDash([]);
+ g.save();g.translate(0,7);drawWave(g,b,x,ih,col,pps);g.restore();
+ g.fillStyle=col;g.font='600 12px Rubik,sans-serif';g.direction='rtl';g.textAlign='right';g.fillText(t.name+(t.proc&&t.pk===enhKey()?' ✓':''),Math.max(x+w-8,60),22);g.globalAlpha=1}
+function drawRuler(){const pps=effPps(),cv=$('#ruler'),g=sizeCv(cv,W,26);g.clearRect(0,0,W,26);g.fillStyle=getComputedStyle(document.body).color;g.globalAlpha=.55;g.font='11px Rubik,sans-serif';
+ const lab=pps<20?10:pps<45?5:pps<90?2:1;for(let s=0;s*pps<W;s++){const x=Math.round(s*pps),big=s%lab===0;g.fillRect(x,big?12:19,1,big?14:7);if(big)g.fillText(fmt(s,0),x+3,11)}g.globalAlpha=1}
+function headsHTML(){let h='<div class="hsp"></div>';
+ if(S.pb)h+=`<div class="head"><div class="hn"><span class="dot" style="background:var(--pbc)"></span><b title="${esc(S.pb.name)}">${esc(S.pb.name)}</b><button class="x" data-act="pbdel" title="הסרת הפלייבק" aria-label="הסרת הפלייבק">✕</button></div><div class="hb"><button data-act="pbrep">החלפת פלייבק</button></div><label class="vol">עוצמה<input type="range" min="0" max="1.5" step="0.01" value="${S.fx.pb}" data-pbv aria-label="עוצמת פלייבק"></label></div>`;
+ for(const t of S.takes)h+=`<div class="head${S.punch===t.id?' tg':''}" data-id="${t.id}"><div class="hn"><span class="dot" style="background:${t.color}"></span><input data-k="name" value="${esc(t.name)}" aria-label="שם ההקלטה"><button class="x" data-act="del" title="מחיקה" aria-label="מחיקת ההקלטה">✕</button></div>
+ <div class="hb"><button data-act="mute" class="${t.mute?'on':''}" title="השתקת ההקלטה">השתק</button><button data-act="solo" class="${t.solo?'on':''}" title="לשמוע רק את ההקלטה הזו">סולו</button><button data-act="punch" class="${S.punch===t.id?'on':''}" title="להקליט מחדש רק משפט אחד">תיקון קטע</button></div>
+ <label class="vol">עוצמה<input type="range" min="0" max="1.6" step="0.01" value="${t.vol}" data-k="vol"></label></div>`;
+ if(S.rec&&!recPunch)h+=`<div class="head"><div class="hn"><span class="dot" style="background:var(--rec)"></span><b>מקליט…</b></div></div>`;
+ return h}
+function renderBoard(){const pps=effPps();W=Math.ceil(songLen()*pps)+120;$('#inner').style.width=W+'px';
+ $('#empty').hidden=!!(S.pb||S.takes.length||S.rec);
+ $('#heads').innerHTML=headsHTML();
+ let r='';if(S.pb)r+='<canvas class="lane" data-id="pb"></canvas>';S.takes.forEach(t=>r+=`<canvas class="lane" data-id="${t.id}"></canvas>`);if(S.rec&&!recPunch)r+='<canvas class="lane" id="recCv"></canvas>';
+ $('#rows').innerHTML=r;document.querySelectorAll('#rows canvas[data-id]').forEach(drawLane);drawRuler();
+ if(S.rec&&!recPunch){sizeCv($('#recCv'),W,H);recPk.forEach(p=>drawRecChunk(p.t,p.m,4096/ctx.sampleRate))}
+ drawHead(true)}
+function drawRecChunk(t,m,d){const cv=$('#recCv');if(!cv||t+d<recStart)return;const pps=effPps(),g=cv.getContext('2d'),x=(recPos+(t-recStart))*pps,a=Math.max(1,Math.sqrt(m)*40);g.fillStyle='rgba(232,64,42,.22)';g.fillRect(x,7,d*pps+1,H-14);g.fillStyle='#e8402a';g.fillRect(x,H/2-a,d*pps+1,a*2)}
+let lastX=-1;
+function drawHead(force){const p=pos(),pps=effPps(),x=Math.round(p*pps);if(x!==lastX||force){$('#ph').style.left=x+'px';lastX=x;
+  const ln=$('#lanes');if(S.playing&&(x>ln.scrollLeft+ln.clientWidth-40||x<ln.scrollLeft))ln.scrollLeft=x-60}
+ $('#time').innerHTML=fmt(p)+' <small>/ '+fmt(songEnd(),0)+'</small>'}
+$('#zoom').oninput=e=>{S.pps=+e.target.value;renderBoard()};
+$('#ruler').addEventListener('pointerdown',e=>seek(e.offsetX/effPps()));
+
+let drag=null;
+$('#rows').addEventListener('pointerdown',e=>{const cv=e.target.closest('canvas');if(!cv)return;const pps=effPps(),t=e.offsetX/pps,tk=S.takes.find(x=>x.id==cv.dataset.id);
+ if(tk&&t>=tk.offset&&t<=tk.offset+tk.buf.duration&&!S.rec){drag={tk,cv,x:e.clientX,off:tk.offset,moved:false,t};cv.setPointerCapture(e.pointerId)}else seek(t)});
+$('#rows').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>3)drag.moved=true;if(!drag.moved)return;drag.tk.offset=Math.max(-drag.tk.buf.duration+.2,drag.off+dx/effPps());drawLane(drag.cv)});
+$('#rows').addEventListener('pointerup',()=>{if(!drag)return;const d=drag;drag=null;if(!d.moved)seek(d.t);else{if(S.playing)play(pos());renderBoard()}});
+
+$('#heads').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,h=b.closest('[data-id]'),t=h&&S.takes.find(x=>x.id==h.dataset.id);
+ if(a==='pbrep')$('#fPb').click();
+ if(a==='pbdel'){const old=S.pb;pause();S.pb=null;renderBoard();steps();toast('הפלייבק הוסר','ביטול',()=>{S.pb=old;renderBoard();steps()})}
+ if(!t)return;
+ if(a==='mute')t.mute=!t.mute;
+ if(a==='solo')t.solo=!t.solo;
+ if(a==='punch'){setPunch(S.punch===t.id?null:t.id);return}
+ if(a==='del'){const i=S.takes.indexOf(t);if(S.playing)pause();S.takes.splice(i,1);try{t.g&&t.g.disconnect()}catch(x){}t.g=null;if(S.punch===t.id)setPunch(null);S.autoDirty=true;toast('"'+t.name+'" נמחקה','ביטול',()=>{S.takes.splice(i,0,t);renderBoard();steps()});steps()}
+ refreshTakes();renderBoard()});
+$('#heads').addEventListener('input',e=>{const el=e.target;if(el.hasAttribute('data-pbv')){setFxVal('pb',+el.value);return}const h=el.closest('[data-id]');if(!h)return;const t=S.takes.find(x=>x.id==h.dataset.id);if(!t)return;
+ if(el.dataset.k==='name'){t.name=el.value;const cv=document.querySelector(`#rows canvas[data-id="${t.id}"]`);cv&&drawLane(cv)}else{t.vol=+el.value;refreshTakes()}});
+
+/* ---------- transport ---------- */
+$('#bPlay').onclick=()=>{if(S.rec){pause();return}if(S.playing)pause();else play()};
+$('#bStop').onclick=()=>{const was=S.playing,back=S.playFrom;pause();S.cursor=was?back:0;drawHead(true)};
+$('#bHome').onclick=()=>seek(0);
+$('#bRec').onclick=startRec;
+$('#optCount').checked=S.countIn;$('#optMon').checked=S.mon;
+$('#optCount').onchange=e=>{S.countIn=e.target.checked;save()};
+$('#optMon').onchange=e=>{S.mon=e.target.checked;if(monG)monG.gain.value=S.mon?1:0;if(S.mon)toast('שומעים את עצמכם באוזניות. בלי אוזניות עלול להיווצר צפצוף');save()};
+$('#title').value=S.title;$('#title').oninput=e=>{S.title=e.target.value;save()};
+$('#setBtn').onclick=()=>{dialog(`<h3>הגדרות</h3><label><b>תיקון השהייה (מילישניות)</b><span style="color:var(--mute);font-size:14px">אם ההקלטות יוצאות קצת מאוחר ביחס לפלייבק, מגדילים את המספר. ההגדרה משפיעה על הקלטות חדשות.</span><input type="number" id="optLat" min="0" max="500" step="5" value="${S.lat}"></label>`,()=>{});
+ $('#optLat').onchange=e=>{S.lat=Math.max(0,+e.target.value||0);S.latSet=true;save()}};
+
+/* ---------- lyrics ---------- */
+const lines=()=>S.lyr.text.split('\n');
+function setTab(t){S.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('#lyrTxt').hidden=t!=='edit';$('#prompt').hidden=t!=='show';if(t==='show')renderPrompt()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$('#lyrTxt').value=S.lyr.text;
+$('#lyrTxt').oninput=e=>{S.lyr.text=e.target.value;S.lyr.times.length=Math.min(S.lyr.times.length,lines().length);$('#lyrNote').hidden=S.lyr.text!==SAMPLE;syncInfo();steps();save()};
+$('#lyrNote').hidden=S.lyr.text!==SAMPLE;
+let curLine=-2;
+function renderPrompt(){const ls=lines();$('#prompt').style.fontSize=S.fs+'px';$('#prompt').innerHTML=ls.map((l,i)=>l.trim()?`<p data-i="${i}">${esc(l)}${S.lyr.times[i]!=null?`<small>${fmt(S.lyr.times[i])}</small>`:''}</p>`:'<p class="emp"></p>').join('');curLine=-2;hiLine(true)}
+function hiLine(force){if(S.tab!=='show')return;const p=pos(),T=S.lyr.times;let c=-1;
+ if(S.sync>=0)c=S.sync;else for(let i=0;i<T.length;i++)if(T[i]!=null&&T[i]<=p+.05)c=i;
+ if(c===curLine&&!force)return;curLine=c;let nx=-1;
+ document.querySelectorAll('#prompt p[data-i]').forEach(el=>{const i=+el.dataset.i;el.className='';if(S.sync>=0){if(i<c)el.className='past';else if(i===c)el.className='cur tg'}else if(c>=0){if(i<c)el.className='past';else if(i===c)el.className='cur';else if(nx<0){nx=i;el.className='nxt'}}});
+ const el=document.querySelector(`#prompt p[data-i="${c}"]`),pr=$('#prompt');if(el)pr.scrollTop=el.offsetTop-pr.clientHeight/2+el.offsetHeight/2;else if(c<0)pr.scrollTop=0}
+$('#prompt').addEventListener('click',e=>{const p=e.target.closest('p[data-i]');if(!p||S.sync>=0)return;const t=S.lyr.times[+p.dataset.i];if(t!=null)seek(Math.max(0,t-.6))});
+const nextNonEmpty=i=>{const ls=lines();while(i<ls.length&&!ls[i].trim())i++;return i<ls.length?i:-1};
+function syncInfo(){const ls=lines(),tot=ls.filter(l=>l.trim()).length,n=S.lyr.times.filter((t,i)=>t!=null&&ls[i]&&ls[i].trim()).length;$('#syncInfo').textContent=S.sync>=0?'':n?`✓ מסונכרנות ${n} מתוך ${tot} שורות`:''}
+function startSync(){if(!S.pb&&!S.takes.length){toast('קודם טוענים פלייבק');return}if(S.rec)return;const f=nextNonEmpty(0);if(f<0){toast('קודם כותבים מילים');return}
+ S.lyr.times=[];S.sync=f;setTab('show');$('#syncBox').hidden=false;play(0);syncInfo();toast('לוחצים רווח או "השורה הבאה" בדיוק כשכל שורה מתחילה',null,null,5000)}
+function syncStep(){if(S.sync<0)return;S.lyr.times[S.sync]=pos();const n=nextNonEmpty(S.sync+1);if(n<0){endSync();toast('המילים מסונכרנות! עכשיו הן יאירו בזמן ההקלטה')}else{S.sync=n;hiLine(true)}save()}
+function endSync(){S.sync=-1;$('#syncBox').hidden=true;renderPrompt();syncInfo();steps();save()}
+$('#syncBtn').onclick=startSync;$('#syncNext').onclick=syncStep;$('#syncCancel').onclick=()=>{pause();endSync()};
+$('#syncClr').onclick=()=>{const old=S.lyr.times;S.lyr.times=[];renderPrompt();syncInfo();save();toast('הסנכרון נוקה','ביטול',()=>{S.lyr.times=old;renderPrompt();syncInfo();save()})};
+$('#fsUp').onclick=()=>{S.fs=Math.min(48,S.fs+2);$('#prompt').style.fontSize=S.fs+'px';save()};
+$('#fsDn').onclick=()=>{S.fs=Math.max(16,S.fs-2);$('#prompt').style.fontSize=S.fs+'px';save()};
+
+/* ---------- style / mixer ---------- */
+const pct=v=>Math.round(v*100)+'%',db=v=>(v>0?'+':'')+v+' dB';
+const KN=[
+ {k:'pb',l:'עוצמת פלייבק',min:0,max:1.5,st:.01,f:pct,main:1},
+ {k:'vocal',l:'עוצמת שירה',min:0,max:3,st:.01,f:pct,main:1},
+ {k:'rev',l:'הדהוד',d:'תחושת חלל סביב הקול',min:0,max:1,st:.01,f:pct,main:1},
+ {k:'size',l:'גודל החלל',d:'חדר קטן או אולם גדול',min:.4,max:5,st:.1,f:v=>v.toFixed(1)+' s'},
+ {k:'echo',l:'אקו',d:'חזרה של הקול אחרי רגע',min:0,max:.8,st:.01,f:pct},
+ {k:'time',l:'זמן האקו',min:60,max:800,st:10,f:v=>v+' ms'},
+ {k:'fb',l:'מספר חזרות',min:0,max:.85,st:.01,f:pct},
+ {k:'warm',l:'חום',d:'יותר או פחות באסים בקול',min:-8,max:8,st:.5,f:db},
+ {k:'air',l:'צלילות',d:'ברק בצלילים הגבוהים',min:-6,max:10,st:.5,f:db},
+ {k:'comp',l:'קול אחיד',d:'מיישר חלקים חלשים וחזקים',min:0,max:1,st:.01,f:pct},
+ {k:'dbl',l:'הכפלת קול',d:'נשמע כמו כמה זמרים יחד',min:0,max:1,st:.01,f:pct}];
+const PRE=[
+ ['טבעי','קול נקי, כמעט בלי אפקטים',{rev:.06,size:.8,echo:0,warm:1,air:2,comp:.35,dbl:0}],
+ ['אולפן','מלוטש וקרוב, מתאים לרוב השירים',{rev:.18,size:1.2,echo:0,warm:2,air:4,comp:.5,dbl:0}],
+ ['אולם','חלל גדול וחגיגי',{rev:.42,size:3,echo:.08,time:320,fb:.25,warm:1,air:3,comp:.45,dbl:0}],
+ ['רדיו','חזק, צלול ובולט',{rev:.08,size:.8,echo:0,warm:-3,air:6,comp:.85,dbl:0}],
+ ['חלומי','רך ומרחף, עם אקו',{rev:.55,size:4.2,echo:.25,time:420,fb:.45,warm:2,air:5,comp:.5,dbl:.45}],
+ ['מקהלה','נשמע כמו כמה קולות',{rev:.35,size:2.5,echo:0,warm:1,air:3,comp:.5,dbl:.9}]];
+$('#presets').innerHTML=PRE.map(p=>`<button data-p="${p[0]}"><b>${p[0]}</b><small>${p[1]}</small></button>`).join('');
+const knob=o=>`<label class="knob"><div><b>${o.l}</b><span id="v_${o.k}"></span></div><input type="range" id="k_${o.k}" min="${o.min}" max="${o.max}" step="${o.st}">${o.d?`<small>${o.d}</small>`:''}</label>`;
+$('#knobsMain').innerHTML=KN.filter(o=>o.main).map(knob).join('');
+$('#knobsAdv').innerHTML=KN.filter(o=>!o.main).map(knob).join('');
+function syncKnobs(){KN.forEach(o=>{$('#k_'+o.k).value=S.fx[o.k];$('#v_'+o.k).textContent=o.f(S.fx[o.k])});document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.preset));const pv=document.querySelector('[data-pbv]');if(pv)pv.value=S.fx.pb}
+function setFxVal(k,v){S.fx[k]=v;if(k!=='pb'&&k!=='vocal')S.preset='';if(L)setFx(L,S.fx,1);syncKnobs();save()}
+KN.forEach(o=>$('#k_'+o.k).oninput=e=>setFxVal(o.k,+e.target.value));
+$('#presets').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRE.find(x=>x[0]===b.dataset.p);Object.assign(S.fx,p[2]);S.preset=p[0];if(L)setFx(L,S.fx,1);syncKnobs();save()};
+syncKnobs();
+
+/* ---------- one-click auto mix ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const bufRms=b=>{const chs=[];for(let c=0;c<b.numberOfChannels;c++)chs.push(b.getChannelData(c));return DSP.activeRms(chs,b.length)};
+async function autoMix(fromExport){
+ if(!S.takes.length){toast(S.pb?'קודם מקליטים שירה, ואז המיקס האוטומטי יעבוד עליה':'קודם טוענים פלייבק ומקליטים שירה');return false}
+ const prev={fx:{...S.fx},enh:{...S.enh},preset:S.preset,v:S.takes.map(t=>[t,t.vol,t.pan])};
+ pause();const b=$('#bAuto');b.disabled=true;b.textContent='מקשיב לשיר…';$('#autoSum').innerHTML='';
+ try{const did=[];
+  S.enh={noise:true,deess:true,tune:.5,master:true};syncEnh();await processAll();
+  did.push('ניקוי רעשי רקע','ריכוך ש\' וס\'','תיקון זיופים עדין');
+  let bpm=0;if(S.pb){b.textContent='מזהה את הקצב…';await new Promise(r=>setTimeout(r,20));bpm=DSP.bpm(mono(S.pb.buf),S.pb.buf.sampleRate);if(bpm)did.unshift('קצב השיר: '+bpm+' BPM')}
+  const lv=S.takes.map(t=>bufRms(tb(t))),good=lv.filter(x=>x>0).sort((a,c)=>a-c),ref=good[good.length>>1]||0;
+  S.takes.forEach((t,i)=>{t.vol=lv[i]>0&&ref?clamp(ref/lv[i],.4,2.5):1;t.pan=0;t.backing=false});
+  if(S.takes.length>1)did.push('כל ההקלטות באותה עוצמה');
+  const sorted=[...S.takes].sort((a,c)=>a.offset-c.offset);let side=1,back=0;
+  for(let i=1;i<sorted.length;i++){const c=sorted[i];for(let j=0;j<i;j++){const a=sorted[j];if(a.backing||a.mute)continue;const ov=Math.min(a.offset+a.buf.duration,c.offset+c.buf.duration)-Math.max(a.offset,c.offset);
+   if(ov>.5*Math.min(a.buf.duration,c.buf.duration)){c.backing=true;c.vol*=.55;c.pan=.4*side;side=-side;back++;break}}}
+  if(back)did.push(back===1?'קול רקע אחד הוזז לצד':back+' קולות רקע הוזזו לצדדים');
+  Object.assign(S.fx,{warm:1.5,air:4,comp:.55,dbl:back?0:.12});
+  if(bpm){const beat=60/bpm;Object.assign(S.fx,{time:clamp(Math.round(beat*750),150,600),echo:.1,fb:.22},bpm<85?{rev:.3,size:2.4}:bpm<115?{rev:.22,size:1.6}:{rev:.15,size:1.1});did.push('הדהוד והד מותאמים לקצב')}
+  else{Object.assign(S.fx,{rev:.22,size:1.6,echo:.05,time:300,fb:.2});did.push('הדהוד עדין')}
+  S.fx.pocket=S.pb?1:0;
+  if(S.pb){b.textContent='מאזן בין הקול לפלייבק…';S.fx.pb=.9;S.fx.vocal=1;const tk=S.takes.filter(audible),end=songEnd()+.3,sr=22050;
+   const pr=bufRms(await renderMix(true,[],end,sr,{...S.fx,vocal:0})),vr=bufRms(await renderMix(false,tk,end,sr,{...S.fx,pb:0}));
+   if(pr>0&&vr>0)S.fx.vocal=clamp(+(S.fx.vocal*1.35*pr/vr).toFixed(2),.3,3);did.push('איזון בין הקול לפלייבק','מקום לקול בתוך הפלייבק')}
+  did.push('מאסטרינג');
+  S.preset='אוטומטי';S.autoDirty=false;S.autoDone=true;if(L)setFx(L,S.fx,1);refreshTakes();syncKnobs();renderBoard();save();steps();
+  $('#autoSum').innerHTML=did.map(x=>`<span>✓ ${esc(x)}</span>`).join('');
+  if(!fromExport)toast('המיקס האוטומטי מוכן! לוחצים ▶ כדי לשמוע','ביטול',()=>{Object.assign(S.fx,prev.fx);S.enh=prev.enh;S.preset=prev.preset;prev.v.forEach(([t,v,p])=>{t.vol=v;t.pan=p});syncEnh();if(L)setFx(L,S.fx,1);refreshTakes();syncKnobs();renderBoard();processAll();$('#autoSum').innerHTML='';S.autoDone=false},9000);
+  return true}
+ catch(e){toast('המיקס האוטומטי לא הצליח. נסו שוב');return false}
+ finally{b.disabled=false;b.textContent='✨ מיקס אוטומטי'}}
+$('#bAuto').onclick=()=>autoMix(false);
+
+/* ---------- export ---------- */
+let lame=null;
+function loadLame(){if(window.lamejs)return Promise.resolve(true);if(lame)return lame;lame=new Promise(r=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=()=>r(!!window.lamejs);s.onerror=()=>{lame=null;r(false)};document.head.append(s)});return lame}
+function wav(buf){const ch=buf.numberOfChannels,sr=buf.sampleRate,n=buf.length,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*ch*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*ch*2,true);
+ const d=[];for(let c=0;c<ch;c++)d.push(buf.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,d[c][i]));v.setInt16(o,s<0?s*32768:s*32767,true);o+=2}return new Blob([ab],{type:'audio/wav'})}
+const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));o[i]=s<0?s*32768:s*32767}return o};
+async function mp3(buf,prog,kbps=192){const ok=await loadLame();if(!ok)throw new Error('lame');const enc=new lamejs.Mp3Encoder(2,buf.sampleRate,kbps),Lc=i16(buf.getChannelData(0)),Rc=i16(buf.getChannelData(buf.numberOfChannels>1?1:0)),out=[],blk=1152;
+ for(let i=0;i<Lc.length;i+=blk){const r=enc.encodeBuffer(Lc.subarray(i,i+blk),Rc.subarray(i,i+blk));if(r.length)out.push(new Int8Array(r));if(i%(blk*300)===0){prog(i/Lc.length);await new Promise(z=>setTimeout(z))}}
+ const e=enc.flush();if(e.length)out.push(new Int8Array(e));return new Blob(out,{type:'audio/mpeg'})}
+const setProg=v=>$('#prog').style.width=Math.round(v*100)+'%';
+function renderMix(useP,tk,dur,sr,fx){const o=new OfflineAudioContext(2,Math.max(1,Math.ceil(dur*sr)),sr),N=buildGraph(o);setFx(N,fx,0);
+ if(useP&&S.pb){const s=o.createBufferSource();s.buffer=S.pb.buf;s.connect(N.pIn);s.start(0)}
+ for(const t of tk){const s=o.createBufferSource(),g=o.createGain(),p=o.createStereoPanner();g.gain.value=t.vol;p.pan.value=t.pan||0;s.buffer=tb(t);s.connect(g);g.connect(p);p.connect(N.vIn);s.start(Math.max(0,t.offset),Math.max(0,-t.offset))}
+ return o.startRendering()}
+async function render(){const mode=$('#exMode').value,useP=mode!=='voc',useV=mode!=='pb';
+ if($('#exAuto').checked&&S.takes.length&&(S.autoDirty||!S.autoDone)){const ok=await autoMix(true);if(!ok)return}
+ const tk=useV?S.takes.filter(audible):[];if((!useP||!S.pb)&&!tk.length){toast(mode==='voc'?'אין עדיין הקלטות שירה':'אין עדיין מה לשמור. טוענים פלייבק ומקליטים');return}
+ pause();const b=$('#bRender');b.disabled=true;b.textContent='מכין את השיפורים…';setProg(.05);
+ try{await processAll();b.textContent='מערבב את השיר…';setProg(.2);
+  const end=Math.max(useP&&S.pb?S.pb.buf.duration:0,...tk.map(t=>t.offset+tb(t).duration)),tail=useV?Math.max(.5,S.fx.rev>0?S.fx.size*.8:0,S.fx.echo>0?S.fx.time/1000*4:0):.2,sr=44100;
+  const buf=await renderMix(useP,tk,end+tail,sr,S.fx);setProg(.7);
+  const fi=+$('#exIn').value||0,fo=+$('#exOut').value||0;let pk=0;
+  for(let c=0;c<2;c++){const d=buf.getChannelData(c),n=d.length,a=Math.floor(fi*sr),z=Math.floor(fo*sr);for(let i=0;i<a&&i<n;i++)d[i]*=i/a;for(let i=0;i<z&&i<n;i++)d[n-1-i]*=i/z;for(let i=0;i<n;i++){const v=Math.abs(d[i]);if(v>pk)pk=v}}
+  if(pk>0){const k=.95/pk;for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=k}}
+  const w=wav(buf);if(S.out&&S.out.url)URL.revokeObjectURL(S.out.url);S.out={buf,wav:w,url:URL.createObjectURL(w),mp3:null};setProg(1);showCover();steps();const au=$('#cover audio');if(au)au.play().catch(()=>{})}
+ catch(e){toast('משהו השתבש ביצירת השיר. נסו שוב')}
+ b.disabled=false;b.textContent='✨ יצירת השיר מחדש'}
+$('#bRender').onclick=render;
+function showCover(){const t=S.title.trim()||'השיר שלי',d=S.out.buf.duration,on=[S.enh.noise&&'ניקוי רעשים',S.enh.deess&&'ריכוך ש/ס',S.enh.tune&&'תיקון זיופים',S.enh.master&&'מאסטרינג'].filter(Boolean);
+ $('#cover').innerHTML=`<h3>${esc(t)}</h3><div class="sub">${fmt(d,0)} דקות · סגנון ${esc(S.preset||'אישי')}${on.length?' · '+on.join(', '):''}</div><canvas id="cvOut"></canvas><audio controls src="${S.out.url}"></audio>
+ <div class="dl"><button class="pri" id="sMp3">שמירה כ‑MP3</button>${inArtifact?'':'<button id="sWav">שמירה כ‑WAV (איכות מלאה)</button>'}</div>`;
+ const cv=$('#cvOut'),w=cv.clientWidth,g=sizeCv(cv,w,90),dd=S.out.buf.getChannelData(0),step=Math.max(1,Math.floor(dd.length/w));
+ for(let x=0;x<w;x++){let m=0;for(let j=x*step;j<(x+1)*step;j+=16){const v=Math.abs(dd[j]||0);if(v>m)m=v}const h=Math.max(1,m*42);g.fillStyle=x/w<.5?'#ff8a4c':'#e8402a';g.fillRect(x,45-h,1,h*2)}
+ $('#sMp3').onclick=saveMp3;const sw=$('#sWav');if(sw)sw.onclick=()=>saveFile(fname('wav'),S.out.wav)}
+const fname=ext=>(S.title.trim()||'השיר שלי').replace(/[\\/:*?"<>|#&']/g,'').slice(0,80)+'.'+ext;
+async function saveMp3(){const b=$('#sMp3');try{if(!S.out.mp3){b.disabled=true;b.textContent='מכין MP3…';S.out.mp3=await mp3(S.out.buf,v=>b.textContent='מכין MP3… '+Math.round(v*100)+'%')}b.disabled=false;b.textContent='שמירה כ‑MP3';saveFile(fname('mp3'),S.out.mp3)}
+ catch(e){b.disabled=false;b.textContent='שמירה כ‑MP3';toast(inArtifact?'לא הצלחנו להכין MP3 כרגע':'לא הצלחנו לטעון את מקודד ה‑MP3. אפשר לשמור כ‑WAV')}}
+async function saveFile(name,blob){if(inArtifact){if(!dl){toast('שמירת קבצים לא זמינה בתצוגה הזו. בקובץ האולפן במחשב היא עובדת');return}
+  try{await dl.save({filename:name,data:blob});toast('השיר נשמר!')}catch(e){if(e&&e.code==='declined')return;toast('לא הצלחנו לשמור את הקובץ כאן')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('השיר נשמר בתיקיית ההורדות')}
+
+/* ---------- shared playback library ---------- */
+/* public website: fill these two from Supabase → Project Settings → API (the public anon / publishable key only) */
+const SUPA_URL='https://sszifchhyovqskuxcskc.supabase.co',SUPA_KEY='sb_publishable_lVrMOMTxDLkaIMla3Uyo1Q_rMno-ENw';
+const MOODS=['שמח','רגוע','חגיגי','מרגש','קצבי','אחר'];
+let LB=null,libItems=[],libMood='',libLoaded=false,libAudio=null,libPlaying=null,isAdmin=false;const libCache=new Map();
+$('#libMoods').innerHTML=['הכל',...MOODS].map(m=>`<button data-m="${m==='הכל'?'':m}" class="${m==='הכל'?'on':''}">${m}</button>`).join('');
+$('#libMood').innerHTML=MOODS.map(m=>`<option>${m}</option>`).join('');
+$('#libMoods').onclick=e=>{const b=e.target.closest('button');if(!b)return;libMood=b.dataset.m;document.querySelectorAll('#libMoods button').forEach(x=>x.classList.toggle('on',x===b));renderLib()};
+$('#libQ').oninput=renderLib;
+const goLib=()=>{$('#libOv').hidden=false;$('#libClose').focus();if(LB&&LB.load&&libLoaded)LB.load().catch(()=>{})};const closeLib=()=>{$('#libOv').hidden=true;if(libAudio){libAudio.pause();libPlaying=null;renderLib()}};
+$('#libClose').onclick=closeLib;$('#libOv').addEventListener('click',e=>{if(e.target.id==='libOv')closeLib()});
+$('#toLib').onclick=$('#emLib').onclick=goLib;
+function renderLib(){const q=$('#libQ').value.trim(),list=libItems.filter(x=>(!libMood||x.mood===libMood)&&(!q||String(x.name||'').includes(q))).sort((a,b)=>(b.at||0)-(a.at||0));
+ const canDl=!inArtifact||!!dl;
+ $('#libCards').innerHTML=list.map(x=>`<div class="card${libPlaying===x.id?' on':''}" data-id="${esc(x.id)}"><b>${esc(x.name||'ללא שם')}</b><div class="meta">${x.mood?`<span>${esc(x.mood)}</span>`:''}${+x.bpm?`<span>${+x.bpm} BPM</span>`:''}${+x.dur?`<span>${fmt(+x.dur,0)}</span>`:''}</div>
+ <div class="cb"><button class="use" data-a="use">שימוש</button><button data-a="prev">${libPlaying===x.id?'■ עצירה':'▶ האזנה'}</button>${canDl?'<button data-a="dl">הורדה</button>':''}${isAdmin?'<button data-a="del" aria-label="מחיקה מהספרייה">✕</button>':''}</div></div>`).join('');
+ $('#libMsg').textContent=!libLoaded?'טוען את הספרייה…':libItems.length?(list.length?'':'לא נמצא פלייבק מתאים'):(isAdmin?'הספרייה עדיין ריקה. מעלים את הפלייבק הראשון למטה.':'עדיין אין פלייבקים בספרייה.');
+ $('#libUp').hidden=!isAdmin}
+async function libBlob(x){if(libCache.has(x.id))return libCache.get(x.id);const b=await LB.blob(x);libCache.set(x.id,b);return b}
+$('#libCards').onclick=async e=>{const btn=e.target.closest('[data-a]');if(!btn)return;const id=btn.closest('.card').dataset.id,x=libItems.find(i=>String(i.id)===id);if(!x)return;const a=btn.dataset.a;
+ try{if(a==='prev'){if(libPlaying===id){libAudio.pause();libPlaying=null;renderLib();return}btn.textContent='טוען…';const b=await libBlob(x);if(!libAudio){libAudio=new Audio();libAudio.onended=()=>{libPlaying=null;renderLib()}}if(libAudio.src)URL.revokeObjectURL(libAudio.src);libAudio.src=URL.createObjectURL(b);pause();await libAudio.play();libPlaying=id;renderLib()}
+  if(a==='use'){btn.textContent='טוען…';const b=await libBlob(x),buf=await new Promise((res,rej)=>{b.arrayBuffer().then(ab=>{const p=ac().decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)})});
+   pause();S.pb={name:x.name||'פלייבק',buf};S.cursor=0;if(!S.title){S.title=S.pb.name;$('#title').value=S.title;save()}renderBoard();steps();closeLib();document.getElementById('s-tracks').scrollIntoView({behavior:'smooth'});toast('הפלייבק "'+(x.name||'')+'" נטען. לוחצים ▶ או "הקלטה"')}
+  if(a==='dl'){btn.textContent='מכין…';const b=await libBlob(x);await saveFile((x.name||'פלייבק').replace(/[\\/:*?"<>|#&']/g,'').slice(0,80)+'.mp3',b);renderLib()}
+  if(a==='del')toast('למחוק את "'+(x.name||'')+'" מהספרייה לכולם?','כן, למחוק',async()=>{try{await LB.del(x);toast('הפלייבק נמחק מהספרייה')}catch(er){toast('המחיקה לא הצליחה')}},7000)}
+ catch(er){toast('לא הצלחנו לטעון את הפלייבק. נסו שוב');renderLib()}};
+const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
+$('#libFile').onchange=e=>{const f=e.target.files[0];if(f&&!$('#libName').value)$('#libName').value=f.name.replace(/\.[^.]+$/,'')};
+$('#libSend').onclick=async()=>{const f=$('#libFile').files[0];if(!f){toast('בוחרים קודם קובץ פלייבק');return}const b=$('#libSend'),m=$('#libUpMsg');b.disabled=true;
+ try{m.textContent='קורא את הקובץ…';const buf=await decode(f),bpm=DSP.bpm(mono(buf),buf.sampleRate);
+  let mp=f;if(!(/mpeg|mp3/.test(f.type)||/\.mp3$/i.test(f.name)))mp=await mp3(buf,v=>m.textContent='ממיר ל‑MP3… '+Math.round(v*100)+'%',160);
+  m.textContent='מעלה לספרייה…';await LB.add(mp,{name:($('#libName').value.trim()||f.name.replace(/\.[^.]+$/,'')).slice(0,80),mood:$('#libMood').value,bpm:bpm||0,dur:Math.round(buf.duration)});
+  $('#libFile').value='';$('#libName').value='';m.textContent='✓ הפלייבק נשמר בספרייה וזמין לכולם.';toast('הפלייבק נשמר בספרייה')}
+ catch(er){const c=er&&(er.code||er.statusCode);m.textContent=c==='too_large'||c==413||c==='413'?'הקובץ גדול מדי. נסו קובץ MP3 קצר יותר.':/quota/.test(String(c))?'הספרייה מלאה. מוחקים פלייבק ישן ומנסים שוב.':'ההעלאה לא הצליחה. נסו שוב.'}
+ b.disabled=false};
+/* backend 1: the page inside Claude */
+const claudeLB={DB:null,AS:null,async init(){this.DB=await window.claude.use('db');this.AS=await window.claude.use('assets');if(!this.DB)throw new Error('no db');isAdmin=!!this.AS;
+  const tm=setTimeout(()=>{if(!libLoaded)$('#libMsg').textContent='הספרייה עדיין לא נטענה. אולי יש בעיית חיבור.'},10000);
+  this.DB.collection('playbacks').onSnapshot(sn=>{if(!sn.metadata.fromCache||sn.docs.length){libLoaded=true;clearTimeout(tm)}libItems=sn.docs.map(d=>({id:d.id,...d.data()}));renderLib()},()=>{clearTimeout(tm);$('#libMsg').textContent='הספרייה לא זמינה כרגע.'})},
+ async blob(x){const r=await fetch('/_blob/'+encodeURIComponent(x.asset));if(!r.ok)throw new Error('fetch');const t=(await r.text()).trim(),bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:'audio/mpeg'})},
+ async add(mp,meta){const r=await this.AS.upload(new Blob([await toB64(mp)],{type:'text/plain'}),{type:'text/plain'});await this.DB.collection('playbacks').add({...meta,asset:r.id,at:Date.now()})},
+ async del(x){try{await this.AS.delete(x.asset)}catch(e){}await this.DB.doc('playbacks/'+x.id).delete()}};
+/* backend 2: the public website (Supabase) */
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
+const supaLB={sb:null,async init(){await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js');this.sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+  const {data}=await this.sb.auth.getSession();isAdmin=!!(data&&data.session);showAdmin();await this.load()},
+ async load(){const {data,error}=await this.sb.from('playbacks').select('*').order('created_at',{ascending:false});if(error)throw error;libItems=(data||[]).map(r=>({...r,id:String(r.id),at:Date.parse(r.created_at)}));libLoaded=true;renderLib()},
+ async blob(x){const u=this.sb.storage.from('playbacks').getPublicUrl(x.path).data.publicUrl,r=await fetch(u);if(!r.ok)throw new Error('fetch');return await r.blob()},
+ async add(mp,meta){const path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.mp3';let {error}=await this.sb.storage.from('playbacks').upload(path,mp,{contentType:'audio/mpeg'});if(error)throw error;
+  ({error}=await this.sb.from('playbacks').insert({...meta,path}));if(error){await this.sb.storage.from('playbacks').remove([path]);throw error}await this.load()},
+ async del(x){const {error}=await this.sb.from('playbacks').delete().eq('id',x.id);if(error)throw error;await this.sb.storage.from('playbacks').remove([x.path]);await this.load()}};
+function showAdmin(){$('#libAdmin').hidden=LB!==supaLB;$('#admBtn').hidden=isAdmin;$('#admIn').hidden=!isAdmin;if(isAdmin)$('#admForm').hidden=true;renderLib()}
+$('#admBtn').onclick=()=>{$('#admForm').hidden=false;$('#admMail').focus()};
+$('#admForm').onsubmit=async e=>{e.preventDefault();const m=$('#admMsg');m.textContent='מתחבר…';
+ const {error}=await supaLB.sb.auth.signInWithPassword({email:$('#admMail').value.trim(),password:$('#admPass').value});
+ if(error){m.textContent='האימייל או הסיסמה לא נכונים';return}$('#admPass').value='';m.textContent='';isAdmin=true;showAdmin();toast('נכנסת כמנהלת. עכשיו אפשר להעלות ולמחוק פלייבקים')};
+$('#admOut').onclick=async()=>{await supaLB.sb.auth.signOut();isAdmin=false;showAdmin()};
+async function initLib(){LB=inArtifact?claudeLB:SUPA_URL&&SUPA_KEY?supaLB:null;
+ if(!LB){$('#libBody').hidden=true;$('#libLocal').hidden=false;return}
+ try{await LB.init()}catch(e){$('#libMsg').textContent=inArtifact?'הספרייה זמינה למי שמחובר לחשבון Claude.':'הספרייה לא זמינה כרגע. בודקים את החיבור לאינטרנט.'}}
+if(/github\.io$/.test(location.hostname))[$('#addSep'),$('#emSep')].forEach(b=>b&&(b.hidden=true));
+initLib();
+
+/* ---------- misc ---------- */
+function steps(){$('#st1').classList.toggle('done',!!S.pb);$('#st2').classList.toggle('done',!!S.lyr.text.trim()&&S.lyr.text!==SAMPLE);$('#st3').classList.toggle('done',S.takes.length>0);
+ $('#st4').classList.toggle('done',S.takes.length>0&&S.takes.every(t=>t.pk===enhKey()));$('#st5').classList.toggle('done',!!S.out)}
+$('#helpBtn').onclick=()=>dialog(`<h3>איך עובדים באולפן</h3><ol>
+<li><b>פלייבק:</b> גוררים קובץ MP3 או WAV לאזור הערוצים, או לוחצים "פלייבק לדוגמה". יש רק שיר עם קול? "פלייבק משיר" מוציא ממנו את הקול ומשאיר את המנגינה.</li>
+<li><b>מילים:</b> כותבים בצד. ב"סנכרון לפלייבק" לוחצים רווח בתחילת כל שורה, ובזמן ההקלטה השורה הנוכחית מוארת.</li>
+<li><b>הקלטה:</b> לוחצים "הקלטה" או R, שומעים ספירה לאחור ושרים. בסוף לוחצים שוב, והסמן חוזר להתחלה כדי לשמוע מיד. משפט שלא יצא טוב מתקנים עם "תיקון קטע".</li>
+<li><b>שיפור הקול:</b> הכי פשוט: לוחצים "✨ מיקס אוטומטי" והאתר מכוון הכל לבד. אפשר גם לכוונן ידנית.</li>
+<li><b>שמירה:</b> "יצירת השיר" מערבב הכל לקובץ אחד להאזנה ולשמירה.</li></ol>
+<p style="font-size:14px;color:var(--mute)">כדי שהשיר יישמע הכי טוב: מקליטים עם אוזניות, בחדר עם בדים כמו וילונות ושטיח, ובמרחק של כ‑15 ס"מ מהמיקרופון.<br>קיצורים: רווח = ניגון/עצירה · R = הקלטה · Home = להתחלה</p>`);
+$('#newProj').onclick=()=>toast('לנקות את כל הערוצים וההקלטות?','כן, לנקות',()=>{pause();S.pb=null;S.takes=[];S.out=null;S.cursor=0;setPunch(null);$('#cover').innerHTML='<p class="ph0">כאן יופיע השיר המוכן, להאזנה ולשמירה.</p>';setProg(0);setStatus('');renderBoard();steps()},6000);
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey||!$('#dlg').hidden&&e.key!=='Escape')return;
+ if(e.code==='Space'){e.preventDefault();if(S.sync>=0)syncStep();else $('#bPlay').click()}
+ else if(e.key==='r'||e.key==='R'||e.key==='ר'){e.preventDefault();startRec()}
+ else if(e.key==='Home'){e.preventDefault();seek(0)}
+ else if(e.key==='Escape'){$('#dlg').hidden=true;closeLib()}});
+let rT;addEventListener('resize',()=>{clearTimeout(rT);rT=setTimeout(renderBoard,150)});
+
+function tick(){if(S.playing){drawHead();if(!S.rec&&S.sync<0&&pos()>songEnd()+.25){pause();S.cursor=S.playFrom;drawHead(true)}if(S.sync>=0&&pos()>songEnd()+.25){pause();endSync()}
+  if(S.rec&&pos()*effPps()>W-80)renderBoard()}
+ hiLine();$('#meter').style.width=Math.min(100,level*130)+'%';level*=.96;requestAnimationFrame(tick)}
+setTab('edit');syncInfo();renderBoard();steps();requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
